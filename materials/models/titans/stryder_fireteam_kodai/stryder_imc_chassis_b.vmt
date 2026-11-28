@@ -1,0 +1,35 @@
+// Fireteam: kodai stryder livery, written by tools/port-work/survival/fireteam_liveries.py
+// v1.01
+//This file is auto-generated from reVaMpT. Edit at your own risk.
+"VertexLitGeneric"
+{
+
+	"$surfaceprop" "metal"
+	"$basetexture" "models\titans\stryder_fireteam_kodai\stryder_imc_chassis_b_col"
+	"$bumpmap" "models\titans\stryder\stryder_imc_chassis_b_nml"
+	"$envmap" "env_cubemap"
+	"$reflectiontint" "models\titans\stryder\stryder_imc_chassis_b_spc"
+	"$reflectiontintshininess" "models\titans\stryder\stryder_imc_chassis_b_spc"
+	"$reflectiontintcolor" "1"
+	"$fresnelamount" "1"
+	"$fresnelintensity" "15"
+	"$fresnelcurvesharpness" "1"
+	"$envmapfresnel" "1"
+	"$envmapLambertian" "3"
+	"$envmaptint" "[0.549019607843137 0.549019607843137 0.549019607843137]"
+	"$EnvmapSharpnessBias" "1"
+	"$speculartint" "[0.5490196 0.5490196 0.5490196]"
+	"$shininess" "models\titans\stryder\stryder_imc_chassis_b_exp"
+	"$selfillum" "1"
+	"$selfillummask" "models\titans\stryder\stryder_imc_chassis_b_ilm"
+	//Start of freehand input from reVaMpT//
+
+	Proxies
+	{
+		EntityIDLightColor
+		{
+			isTitan		1
+			resultvar	$selfillumtint
+		}
+	}
+}

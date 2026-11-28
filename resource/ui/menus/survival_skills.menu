@@ -1,0 +1,333 @@
+resource/ui/menus/survival_skills.menu
+{
+	// Survival tech tree (ui/menu_survival_skills.nut). The left of the panel holds either the tech type picker or
+	// the tree of skill buttons; the right holds the Tech Points and what the focused button is.
+	// A pinned control's xpos and ypos count outwards from the sibling's corner it is pinned to (negative: inwards).
+	SurvivalSkillsMenu
+	{
+		ControlName				Frame
+		xpos					0
+		ypos					0
+		zpos					3
+		wide					f0
+		tall					f0
+		autoResize				0
+		pinCorner				0
+		visible					1
+		enabled					1
+		PaintBackgroundType		0
+		infocus_bgcolor_override	"0 0 0 0"
+		outoffocus_bgcolor_override	"0 0 0 0"
+		modal					1
+		clip					0
+
+		MenuPanel
+		{
+			ControlName				ImagePanel
+			xpos					c-360
+			ypos 					c-150
+			wide					720
+			tall					333
+			image 					"../ui/menu/titanDecal_menu/decalMenuBack"
+			visible					1
+			scaleImage				1
+		}
+
+		//------------------
+		// 	  INFO PANEL
+		//------------------
+
+		SkillIconFrame
+		{
+			ControlName				ImagePanel
+			xpos					-100
+			ypos 					-24
+			wide					120
+			tall					120
+			image 					"../ui/menu/titanDecal_menu/decalSlot_selected"
+			visible					1
+			scaleImage				1
+
+			pin_to_sibling			MenuPanel
+			pin_corner_to_sibling	1
+			pin_to_sibling_corner	1
+		}
+
+		// The focused button's picture: a square icon, or a weapon's menu picture (three times as wide as it is tall).
+		// The script shows one of the two.
+		SkillIcon
+		{
+			ControlName				ImagePanel
+			wide					90
+			tall					90
+			xpos 					0
+			ypos					0
+			image 					"../ui/menu/items/ability_icons/cloak"
+			visible					1
+			scaleImage				1
+
+			pin_to_sibling			SkillIconFrame
+			pin_corner_to_sibling	8
+			pin_to_sibling_corner	8
+		}
+
+		SkillIconWide
+		{
+			ControlName				ImagePanel
+			wide					96
+			tall					32
+			xpos 					0
+			ypos					0
+			image 					"../ui/menu/items/weapon_g2"
+			visible					0
+			scaleImage				1
+
+			pin_to_sibling			SkillIconFrame
+			pin_corner_to_sibling	8
+			pin_to_sibling_corner	8
+		}
+
+		LblMenuTitle
+		{
+			ControlName				Label
+			xpos					-16
+			ypos 					-6
+			wide 					190
+			tall 					16
+			zpos					8
+			visible					1
+			font					EditLoadoutInfoItemName
+			allcaps					1
+			fgcolor_override		"204 234 255 255"
+			labelText				"#TECHTREE_TEXT"
+			textAlignment			west
+
+			pin_to_sibling			SkillIconFrame
+			pin_corner_to_sibling	2
+			pin_to_sibling_corner	0
+		}
+
+		// Right of the picture: the chosen tech type over the Tech Points left to spend
+		LblTechType
+		{
+			ControlName				Label
+			xpos					-8
+			ypos 					-22
+			wide 					96
+			tall 					12
+			zpos					8
+			visible					1
+			font					DecalReqFont
+			allcaps					1
+			fgcolor_override		"103 229 204 255"
+			labelText				""
+			textAlignment			center
+
+			pin_to_sibling			SkillIconFrame
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	1
+		}
+
+		LblTechPoints
+		{
+			ControlName				Label
+			xpos					-8
+			ypos 					-40
+			wide 					96
+			tall 					24
+			zpos					8
+			visible					1
+			font					DecalNameFont
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+			labelText				"0"
+			textAlignment			center
+
+			pin_to_sibling			SkillIconFrame
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	1
+		}
+
+		LblTechPointsCaption
+		{
+			ControlName				Label
+			xpos					-8
+			ypos 					-66
+			wide 					96
+			tall 					12
+			zpos					8
+			visible					1
+			font					DecalReqFont
+			allcaps					1
+			fgcolor_override		"150 180 190 255"
+			labelText				"#SKILL_TECH_POINT_TEXT"
+			textAlignment			center
+
+			pin_to_sibling			SkillIconFrame
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	1
+		}
+
+		LblSkillName
+		{
+			ControlName				Label
+			xpos					-16
+			ypos 					-6
+			wide 					180
+			tall 					16
+			zpos					8
+			visible					1
+			font					DecalNameFont
+			allcaps					1
+			fgcolor_override		"204 234 255 255"
+			labelText				""
+			textAlignment			west
+
+			pin_to_sibling 			SkillIconFrame
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+		}
+
+		LblSkillDesc
+		{
+			ControlName				Label
+			xpos					0
+			ypos 					6
+			wide 					180
+			tall 					72
+			zpos					8
+			visible					1
+			font					DecalDescFont
+			allcaps					0
+			wrap 					1
+			fgcolor_override		"150 180 190 255"
+			labelText				""
+			textAlignment			north-west
+
+			pin_to_sibling			LblSkillName
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+		}
+
+		// What the skill costs; on the picker, the tactical ability the tech type uses
+		LblSkillCost
+		{
+			ControlName				Label
+			xpos					0
+			ypos 					0
+			wide 					180
+			tall 					16
+			zpos					8
+			visible					1
+			font					DecalReqFont
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+			labelText				""
+			textAlignment			west
+
+			pin_to_sibling 			LblSkillDesc
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+		}
+
+		// What a locked skill still needs; on the picker, whether Auto-Spend is on
+		LblSkillRequires
+		{
+			ControlName				Label
+			xpos					0
+			ypos 					0
+			wide 					180
+			tall 					26
+			zpos					8
+			visible					1
+			font					DecalReqFont
+			allcaps					0
+			wrap 					1
+			fgcolor_override		"230 161 23 255"
+			labelText				""
+			textAlignment			north-west
+
+			pin_to_sibling 			LblSkillCost
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+		}
+
+		// Learned, or what selecting the button does
+		LblSkillStatus
+		{
+			ControlName				Label
+			xpos					0
+			ypos 					4
+			wide 					180
+			tall 					28
+			zpos					8
+			visible					1
+			font					DecalReqFont
+			allcaps					0
+			wrap 					1
+			fgcolor_override		"102 194 204 255"
+			labelText				""
+			textAlignment			north-west
+
+			pin_to_sibling 			LblSkillRequires
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+		}
+
+		//------------------------
+		//   TECH TYPE PICKER
+		//------------------------
+
+		SurvivalSkillsTypesPanel
+		{
+			ControlName				CNestedPanel
+			xpos					-10
+			ypos					-10
+			zpos					200
+			wide					468
+			tall					314
+			visible					1
+			controlSettingsFile		"resource/UI/menus/survival_skills_types.res"
+
+			pin_to_sibling			MenuPanel
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	0
+		}
+
+		//------------------------
+		//     SKILL BUTTONS
+		//------------------------
+
+		SurvivalSkillsTreePanel
+		{
+			ControlName				CNestedPanel
+			xpos					-10
+			ypos					-10
+			zpos					200
+			wide					468
+			tall					314
+			visible					0
+			controlSettingsFile		"resource/UI/menus/survival_skills_buttons.res"
+
+			pin_to_sibling			MenuPanel
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	0
+		}
+
+		//------------------
+		// 	   FOOTER
+		//------------------
+
+		FooterButtons
+		{
+			ControlName				CNestedPanel
+			xpos					0
+			ypos					r54
+			zpos					20
+			wide					f0
+			tall					16
+			visible					1
+			controlSettingsFile		"resource/ui/menus/panels/footer_buttons.res"
+		}
+	}
+}

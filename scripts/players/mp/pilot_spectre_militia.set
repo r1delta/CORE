@@ -1,0 +1,15 @@
+#base "pilot_spectre.set"
+
+// The Militia's Spectre whatever the player's team: Fireteam's Kodai Industries (GetFireteamFaction in _utility_shared_all.nut),
+// whose team is neither the IMC nor the Militia and would get the IMC's from pilot_spectre.
+"pilot_spectre_militia"
+{
+	"global"
+	{
+		model				"models/Robots/spectre/mcor_spectre_assault.mdl"
+		bodymodel_imc		"models/Robots/spectre/mcor_spectre_assault.mdl"
+		bodymodel_militia	"models/Robots/spectre/mcor_spectre_assault.mdl"
+		armsmodel_imc		"models/weapons/arms/pov_mcor_spectre_assault.mdl"
+		armsmodel_militia	"models/weapons/arms/pov_mcor_spectre_assault.mdl"
+	}
+}

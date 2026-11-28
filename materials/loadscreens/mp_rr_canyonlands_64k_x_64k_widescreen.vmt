@@ -1,0 +1,10 @@
+"Basic"
+{
+	"$basetexture" "loadscreens/mp_rr_canyonlands_64k_x_64k_widescreen"
+	"$vertexcolor" 1
+	"$vertexalpha" 1
+	"$ignorez" 1
+	"$no_fullbright" "1"
+	"$nolod" "1"
+	"$SHADERSRGBREAD360" 1
+}

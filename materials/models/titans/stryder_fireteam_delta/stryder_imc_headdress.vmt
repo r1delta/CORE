@@ -1,0 +1,36 @@
+// Fireteam: delta stryder livery, written by tools/port-work/survival/fireteam_liveries.py
+// v1.01
+//This file is auto-generated from reVaMpT. Edit at your own risk.
+"VertexLitGeneric"
+{
+
+	"$surfaceprop" "metal"
+	"$basetexture" "models\titans\stryder_fireteam_delta\stryder_imc_headdress_col"
+	"$bumpmap" "models\titans\stryder\stryder_imc_headdress_nml"
+	"$envmap" "env_cubemap"
+	"$reflectiontint" "models\titans\stryder\stryder_imc_headdress_spc"
+	"$reflectiontintshininess" "models\titans\stryder\stryder_imc_headdress_spc"
+	"$reflectiontintcolor" "1"
+	"$fresnelamount" "1"
+	"$fresnelintensity" "1"
+	"$fresnelcurvesharpness" "0.01"
+	"$envmapfresnel" "1"
+	"$envmapLambertian" "2"
+	"$envmaptint" "[1 1 1]"
+	"$EnvmapSharpnessBias" "0"
+	"$speculartint" "[1 1 1]"
+	"$shininess" "models\titans\stryder\stryder_imc_headdress_exp"
+	"$selfillum" "1"
+	"$selfillummask" "models\titans\stryder\stryder_imc_headdress_ilm"
+	//Start of freehand input from reVaMpT//
+
+	Proxies
+	{
+		EntityIDLightColor
+		{
+			isTitan		1
+			resultvar	$selfillumtint
+		}
+	}
+	
+}

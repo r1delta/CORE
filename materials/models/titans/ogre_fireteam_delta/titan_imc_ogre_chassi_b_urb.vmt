@@ -1,0 +1,26 @@
+// Fireteam: delta ogre livery, written by tools/port-work/survival/fireteam_liveries.py
+// v1.01
+//This file is auto-generated from reVaMpT. Edit at your own risk.
+"VertexLitGeneric"
+{
+	"$nocull" "1"
+
+	"$surfaceprop" "metal"
+	"$basetexture" "models\titans\ogre_fireteam_delta\titan_imc_ogre_chassi_b_urb_col"
+	"$bumpmap" "models\titans\ogre\titan_imc_ogre_chassi_b_urb_nml"
+	"$alphatest" "1"
+	"$envmap" "env_cubemap"
+	"$reflectiontint" "models\titans\ogre\titan_imc_ogre_chassi_b_urb_spc"
+	"$reflectiontintshininess" "models\titans\ogre\titan_imc_ogre_chassi_b_urb_spc"
+	"$reflectiontintcolor" "1"
+	"$fresnelamount" "1"
+	"$fresnelintensity" "20"
+	"$fresnelcurvesharpness" "1"
+	"$envmapfresnel" "1"
+	"$envmapLambertian" "3"
+	"$envmaptint" "[1 1 1]"
+	"$EnvmapSharpnessBias" "0"
+	"$specularboost" "2"
+	"$speculartint" "[1 1 1]"
+	"$shininess" "models\titans\ogre\titan_imc_ogre_chassi_b_urb_exp"
+}

@@ -1,0 +1,24 @@
+// Fireteam: kodai atlas viewhands, written by tools/port-work/survival/fireteam_liveries.py
+// v1.01
+//This file is auto-generated from reVaMpT. Edit at your own risk.
+"VertexLitGeneric"
+{
+
+	"$surfaceprop" "metal"
+	"$basetexture" "models\titans\atlas_viewhands_fireteam_kodai\titan_atlas_imc_viewhands_col"
+	"$bumpmap" "models\titans\atlas_viewhands\imc_imprint\titan_atlas_imc_viewhands_nml"
+	"$envmap" "env_cubemap"
+	"$reflectiontint" "models\titans\atlas_viewhands\imc_imprint\titan_atlas_imc_viewhands_spc"
+	"$reflectiontintshininess" "models\titans\atlas_viewhands\imc_imprint\titan_atlas_imc_viewhands_spc"
+	"$reflectiontintcolor" "1"
+	"$fresnelamount" "1"
+	"$fresnelintensity" "15"
+	"$fresnelcurvesharpness" "1"
+	"$envmapfresnel" "1"
+	"$envmapLambertian" "2.89"
+	"$envmaptint" "[1 1 1]"
+	"$EnvmapSharpnessBias" "0"
+	"$specularboost" "2.5"
+	"$speculartint" "[1 1 1]"
+	"$shininess" "models\titans\atlas_viewhands\imc_imprint\titan_atlas_imc_viewhands_exp"
+}

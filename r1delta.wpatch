@@ -1,0 +1,62 @@
+; Byte patches for the game's modules, applied when each module is mapped.
+; Format: module,section,0xRVA,original,replacement
+; Bytes are hex separated by spaces, or a quoted string in which \xNN is a byte.
+; A patch is applied only over its original bytes. Reasoning per entry:
+; docs/re/engine_client.md.
+
+; ---------------------------------------------------------------------------
+; engine.dll
+; ---------------------------------------------------------------------------
+
+; make it so "IMC" bodymodel is "bodymodel_imc" in .set file in CStaticClassSystem instead of just "bodymodel"
+engine.dll,rdata,0x558629,"\x00\x00\x00\x00","_imc"
+; remove TFOData CSV parser
+engine.dll,text,0x28E4D0,48,C3
+; fix ip leak: always take the null-netchan "address" = "none" branch of the player_connect event
+engine.dll,text,0x142DDE,74,EB
+; don't let the engine make threads for tfonet (its CRT thread entry exits at once)
+engine.dll,text,0x48AEE8,75 0F,90 90
+
+; ---------------------------------------------------------------------------
+; server_local.dll
+; ---------------------------------------------------------------------------
+
+; prevent "#KICKED_FOR_UNINITIALIZED_PLAYER" Nexon kick
+server_local.dll,text,0x5509F5,75 0A 48 8B D3 E8 91 DB C0 FF,90 90 48 8B D3 E8 91 DB C0 FF
+; patch out TFOMsgHandler calls in script funcs
+server_local.dll,text,0x5A73FF,48 8B 0D 8A 9C 68,EB 2C 0D 8A 9C 68
+server_local.dll,text,0x5A77AB,48 8B 05 8E 99 68,EB 31 05 8E 99 68
+; change info_spawnpoint_titan_classname to remove "_tier0"
+server_local.dll,rdata,0x86BAF0,"titan_atlas_tier0","titan_atlas\x00"
+; fix damage codecallback
+server_local.dll,text,0x5A6FE0,0F 83 EA 6E BB FF,E9 EB 6E BB FF 90
+; fix killed codecallback
+server_local.dll,text,0x5A6FC0,0F 83 6A 6E BB FF,E9 6B 6E BB FF 90
+; fix saverestore
+server_local.dll,text,0x144B50,32 C0,B0 01
+server_local.dll,text,0x1EF026,20,FF
+; patch out rebuild checks
+server_local.dll,text,0x3683F8,C1 E8 1C A8 01 74,C1 E8 1C A8 01 90 90
+server_local.dll,text,0x3684C7,C1 E8 1C A8 01 74,C1 E8 1C A8 01 90 90
+server_local.dll,text,0x368527,C1 E8 1C A8 01 74,C1 E8 1C A8 01 90 90
+server_local.dll,text,0x368578,C1 E8 1C A8 01 74,C1 E8 1C A8 01 90 90
+; don't shutdown vgui
+server_local.dll,text,0x1445FE,FF 50 58,90 90 90
+; Patch out IsPrivateMatch so we can use our own
+server_local.dll,rdata,0x963810,"IsPrivateMatch","idkman\x00"
+; force cr1mpgamerules
+server_local.dll,text,0x2A0CBB,7F 07,EB 07
+; fix bug with nextmap concommand by disabling it.
+server_local.dll,text,0x13EF20,48,C3
+; mark all nodes as needing to be rebuilt
+server_local.dll,text,0x342088,0F 84 50 FE FF FF,90 90 90 90 90 90
+; fix clientcommand shenanigans by only allowing squirrel concommands
+server_local.dll,text,0xDAE4B,0F 85 92 03 00 00,E9 93 03 00 00
+; stub out IsCoopMatch so we can fix it in squirrel
+server_local.dll,rdata,0x963820,"IsCoopMatch","NoCoopMatch"
+; don't serverexecute in CGameRules::RefreshSkillData it will crash if we clicked disconnect because disconnect will be run during mapload
+server_local.dll,text,0x15D43E,FF,90 90 90 90 90 90
+; always log to console
+server_local.dll,text,0x125C47,74 07,90 90
+; disable the server benchmark start function
+server_local.dll,text,0x1FCB00,40,C3

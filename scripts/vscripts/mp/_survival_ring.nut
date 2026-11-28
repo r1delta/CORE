@@ -1,0 +1,148 @@
+// Survival's closing ring on a map that lists its points of interest (Kings Canyon), so the teams are not spread over the
+// whole map. It is the R1Delta SDK's world border: the r1d_border_* convars (src/game/shared/worldborder.cpp) and
+// fnf_ring_shrink (autorun/sv_r1delta_worldborder.nut), which draw the ring on the clients, close it smoothly and kill a
+// player who stays outside it longer than r1d_border_oob_time.
+//
+// The ring is centered on a random point of interest and starts beyond the farthest one, so nobody starts outside. After
+// SURVIVAL_RING_DELAY seconds of play it closes, reaching SURVIVAL_RING_FINAL_RADIUS SURVIVAL_RING_CLOSED_TIME seconds into
+// the match (14 minutes of Survival's 15).
+//
+// The evac dropship comes to the center of the ring (SurvivalRing_SetupEvac), when a single survivor team is left
+// (StartSurvival in mp/_gamemode_survival.nut).
+//
+// The convars outlive the level. The ring has its own color, and a level of any other mode that finds that color puts the
+// world border back to the SDK's defaults (SurvivalRing_Clear), as Survival does when the match is decided.
+
+const SURVIVAL_RING_COLOR = "255 120 40"
+const SURVIVAL_RING_DELAY = 90
+const SURVIVAL_RING_CLOSED_TIME = 840	// seconds of play when the ring reaches SURVIVAL_RING_FINAL_RADIUS
+const SURVIVAL_RING_FINAL_RADIUS = 2500
+const SURVIVAL_RING_START_MARGIN = 1000	// beyond the edge of the farthest point of interest
+const SURVIVAL_RING_OOB_TIME = 10		// seconds outside the ring before the out-of-bounds timer kills
+
+// The evac point: the AI node nearest the ring's center, within SURVIVAL_RING_FINAL_RADIUS, with open sky above a
+// dropship-sized hull and room around it
+const SURVIVAL_RING_EVAC_HULL_RADIUS = 200
+const SURVIVAL_RING_EVAC_HULL_HEIGHT = 200
+const SURVIVAL_RING_EVAC_CLEARANCE = 400		// free distance in 16 directions, SURVIVAL_RING_EVAC_CLEARANCE_HEIGHT above the node
+const SURVIVAL_RING_EVAC_CLEARANCE_HEIGHT = 128
+const SURVIVAL_RING_EVAC_MAX_TESTS = 300
+const SURVIVAL_RING_SPACE_NODE_HEIGHT = 30000	// the dropship's space node: high above the evac point, inside the world's coordinates
+const SURVIVAL_RING_SPECTATOR_HEIGHT = 1500	// the evac's spectator camera: above the evac point, looking down
+
+function main()
+{
+	Globalize( SurvivalRing_Start )
+	Globalize( SurvivalRing_Clear )
+	// run by SurvivalEvacMain in the scope of mp/_evac.nut, where this file's own functions are not found
+	Globalize( SurvivalRing_SetupEvac )
+	Globalize( SurvivalRing_FindEvacPoint )
+	Globalize( SurvivalRing_CompareDist )
+
+	level.survivalRingCenter <- null
+}
+
+// ServerCommand does not exist yet when main() runs
+function EntitiesDidLoad()
+{
+	if ( GameRules.GetGameMode() != SURVIVAL && GetConVarString( "r1d_border_color" ) == SURVIVAL_RING_COLOR )
+		SurvivalRing_Clear()
+}
+
+// pois: level.pointsOfInterest (mp/spawn.nut), { center, radius } each
+function SurvivalRing_Start( pois )
+{
+	local center = Random( pois ).center
+	level.survivalRingCenter = center
+	local startRadius = 0.0
+	foreach ( poi in pois )
+		startRadius = max( startRadius, Distance2D( center, poi.center ) + poi.radius )
+	startRadius += SURVIVAL_RING_START_MARGIN
+
+	ServerCommand( "r1d_border_enable 1; r1d_border_shape 1; r1d_border_center_x " + center.x.tointeger() + "; r1d_border_center_y " + center.y.tointeger() +
+		"; r1d_border_radius " + startRadius.tointeger() + "; r1d_border_pushback 0; r1d_border_oob_time " + SURVIVAL_RING_OOB_TIME +
+		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"" )
+	local duration = SURVIVAL_RING_CLOSED_TIME - SURVIVAL_RING_DELAY
+	ServerCommand( "fnf_ring_shrink " + SURVIVAL_RING_FINAL_RADIUS + " " + duration + " " + SURVIVAL_RING_DELAY )
+
+	// SurvivalEvacMain runs it before it looks for the evac point
+	Evac_SetRoundEndSetupFunc( SurvivalRing_SetupEvac )
+
+	printt( "Survival: the ring closes on (" + center.x.tointeger() + ", " + center.y.tointeger() + ") from radius " + startRadius.tointeger() + " to " + SURVIVAL_RING_FINAL_RADIUS + " over " + duration + " s, after " + SURVIVAL_RING_DELAY + " s" )
+}
+
+// The evac point and the space node at the ring's center. Without a place for the dropship there is no evac.
+function SurvivalRing_SetupEvac()
+{
+	local center = level.survivalRingCenter
+	local pos = SurvivalRing_FindEvacPoint( center )
+	if ( pos == null )
+	{
+		printt( "Survival: no room for the evac dropship near the ring's center " + center )
+		return
+	}
+
+	local toCenter = center - pos
+	CreateInfoTarget( pos, Vector( 0, atan2( toCenter.y, toCenter.x ) * 180.0 / PI, 0 ), "survival_ring_evac_node" )
+	Evac_AddLocation( "survival_ring_evac_node", pos + Vector( 0, 0, SURVIVAL_RING_SPECTATOR_HEIGHT ), Vector( 80, 0, 0 ) )
+	Evac_SetSpaceNode( CreateInfoTarget( Vector( pos.x, pos.y, SURVIVAL_RING_SPACE_NODE_HEIGHT ), Vector( 0, 0, 0 ), "survival_ring_space_node" ) )
+
+	printt( "Survival: the evac dropship comes to " + pos + ", " + Distance2D( pos, center ).tointeger() + " from the ring's center" )
+}
+
+function SurvivalRing_FindEvacPoint( center )
+{
+	local candidates = []
+	local nodeCount = GetNodeCount()
+	for ( local node = 0; node < nodeCount; node++ )
+	{
+		local pos = GetNodePos( node, HULL_HUMAN )
+		local dist = Distance2D( pos, center )
+		if ( dist <= SURVIVAL_RING_FINAL_RADIUS )
+			candidates.append( { pos = pos, dist = dist } )
+	}
+	candidates.sort( SurvivalRing_CompareDist )
+
+	local hullMins = Vector( -SURVIVAL_RING_EVAC_HULL_RADIUS, -SURVIVAL_RING_EVAC_HULL_RADIUS, 0 )
+	local hullMaxs = Vector( SURVIVAL_RING_EVAC_HULL_RADIUS, SURVIVAL_RING_EVAC_HULL_RADIUS, SURVIVAL_RING_EVAC_HULL_HEIGHT )
+	foreach ( index, candidate in candidates )
+	{
+		if ( index >= SURVIVAL_RING_EVAC_MAX_TESTS )
+			break
+
+		local pos = candidate.pos
+		local start = pos + Vector( 0, 0, 16 )
+		local sky = TraceHull( start, Vector( start.x, start.y, SURVIVAL_RING_SPACE_NODE_HEIGHT ), hullMins, hullMaxs, null, TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_NONE )
+		if ( sky.startSolid || ( sky.fraction < 1.0 && !sky.hitSky ) )
+			continue
+
+		local clear = true
+		local side = pos + Vector( 0, 0, SURVIVAL_RING_EVAC_CLEARANCE_HEIGHT )
+		for ( local i = 0; i < 16 && clear; i++ )
+		{
+			local yaw = i * 22.5 * PI / 180.0
+			if ( TraceLine( side, side + Vector( cos( yaw ), sin( yaw ), 0 ) * SURVIVAL_RING_EVAC_CLEARANCE, null, TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_NONE ).fraction < 1.0 )
+				clear = false
+		}
+		if ( clear )
+			return pos
+	}
+
+	return null
+}
+
+function SurvivalRing_CompareDist( a, b )
+{
+	if ( a.dist > b.dist )
+		return 1
+	if ( a.dist < b.dist )
+		return -1
+	return 0
+}
+
+// the SDK's defaults of what SurvivalRing_Start changes (worldborder.cpp)
+function SurvivalRing_Clear()
+{
+	ServerCommand( "fnf_ring_shrink stop" )
+	ServerCommand( "r1d_border_enable -1; r1d_border_shape 0; r1d_border_center_x 0; r1d_border_center_y 0; r1d_border_radius 12000; r1d_border_pushback 1; r1d_border_oob_time 5; r1d_border_color \"0 200 255\"" )
+}
