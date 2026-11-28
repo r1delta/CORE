@@ -17,6 +17,7 @@ level.itemUsingGroup		<- []		// the group of each crate out
 level.lifeItemsOut 			<- []		// the life crates out
 level.lifeItemSpawnMax		<- 1		// life crates out at a time
 level.itemLifePoints		<- {}
+level.survivalTitanSkillLearned <- false	// a player has learned the Titanfall skill: SurvivalItem_PickItemIndex
 
 ITEM_TYPE_DOUBLEJUMP 		<- 0
 ITEM_TYPE_HACKING	 		<- 1
@@ -26,7 +27,9 @@ ITEM_TYPE_ANTI_TITAN		<- 4
 ITEM_TYPE_OFFHAND	 		<- 5
 ITEM_TYPE_LIFE				<- 6
 
-const SURVIVAL_ITEM_LIST_MAX = 11
+const SURVIVAL_ITEM_LIST_MAX = 12
+const SURVIVAL_ITEM_TITAN_WEAPON_WEIGHT = 3	// after the first Titanfall skill a crate holds a Charge Rifle or a Sidewinder this much more often
+const SURVIVAL_SPAWN_PISTOL = "mp_weapon_semipistol"	// the Hammond P2011 every survivor spawns with (CustomPilotPreset)
 const SURVIVAL_ITEM_SPAWN_POINT_MAX = 24
 const SURVIVAL_ITEM_SPAWN_GROUP_MAX = 4
 const SURVIVAL_ITEM_SPAWN_GROUP_ELEMENT = 6
@@ -145,7 +148,8 @@ function ItemSpawn_Internal( item )
 	// a prop_dynamic is not usable by itself
 	item.SetUsable()
 	item.SetUsableByGroup( "pilot" )
-	item.SetUsePrompts( "#ITEM_GET_PRESS_USE", "#ITEM_GET_PRESS_USE" )
+	// "Press %use% to take the <weapon>" ( "#SURVIVAL_ITEM_PROMPT_<itemName>" )
+	item.SetUsePrompts( "#SURVIVAL_ITEM_PROMPT_" + item.s.name, "#SURVIVAL_ITEM_PROMPT_" + item.s.name )
 
 	if ( !IsLifeItem )
 		thread DelayDestroyItem( item )
@@ -239,22 +243,7 @@ function PickupItem( player, item )
 		}
 		case ITEM_TYPE_PRIMARY_WEAPON:
 		{
-			local takeWeaponName = ""
-
-			foreach ( weapon in player.GetMainWeapons() )
-			{
-				local is_sidearm = weapon.GetWeaponInfoFileKeyField( "is_sidearm" )
-				local is_anti_titan = weapon.GetWeaponInfoFileKeyField( "is_anti_titan" )
-
-				if ( is_sidearm != 1 && is_anti_titan != 1 )
-				{
-					player.TakeWeapon( weapon.GetClassname() )
-					takeWeaponName = weapon.GetClassname()
-					break
-				}
-			}
-
-			thread GiveWeapon( player, name, takeWeaponName )
+			thread GiveWeapon( player, name, SurvivalItem_TakeWeaponFor( player, false ) )
 			break
 		}
 		case ITEM_TYPE_SECONDARY_WEAPON:
@@ -278,22 +267,7 @@ function PickupItem( player, item )
 		}
 		case ITEM_TYPE_ANTI_TITAN:
 		{
-			local takeWeaponName = ""
-
-			foreach ( weapon in player.GetMainWeapons() )
-			{
-				local is_anti_titan = weapon.GetWeaponInfoFileKeyField( "is_anti_titan" )
-				local is_sidearm = weapon.GetWeaponInfoFileKeyField( "is_sidearm" )
-
-				if ( is_anti_titan == 1 || is_sidearm == 1 )
-				{
-					player.TakeWeapon( weapon.GetClassname() )
-					takeWeaponName = weapon.GetClassname()
-					break
-				}
-			}
-
-			thread GiveWeapon( player, name, takeWeaponName, false )
+			thread GiveWeapon( player, name, SurvivalItem_TakeWeaponFor( player, true ), false )
 			break
 		}
 		case ITEM_TYPE_OFFHAND:
@@ -333,6 +307,83 @@ function PickupItem( player, item )
 	}
 }
 
+// Takes the weapon a primary or anti-Titan weapon from a crate replaces, and returns its name ("" for none): the anti-Titan
+// weapon the player has for an anti-Titan weapon, then, with two guns, the Hammond he spawned with, then for a primary
+// his primary. With one gun he keeps it.
+function SurvivalItem_TakeWeaponFor( player, isAntiTitan )
+{
+	local weapons = player.GetMainWeapons()
+	local replaced = null
+
+	if ( isAntiTitan )
+	{
+		foreach ( weapon in weapons )
+		{
+			if ( weapon.GetWeaponInfoFileKeyField( "is_anti_titan" ) == 1 )
+			{
+				replaced = weapon
+				break
+			}
+		}
+	}
+
+	if ( replaced == null && weapons.len() >= 2 )
+	{
+		foreach ( weapon in weapons )
+		{
+			if ( weapon.GetClassname() == SURVIVAL_SPAWN_PISTOL )
+			{
+				replaced = weapon
+				break
+			}
+		}
+	}
+
+	if ( replaced == null && !isAntiTitan && weapons.len() >= 2 )
+	{
+		foreach ( weapon in weapons )
+		{
+			if ( weapon.GetWeaponInfoFileKeyField( "is_sidearm" ) != 1 && weapon.GetWeaponInfoFileKeyField( "is_anti_titan" ) != 1 )
+			{
+				replaced = weapon
+				break
+			}
+		}
+	}
+
+	if ( replaced == null )
+		return ""
+
+	local replacedName = replaced.GetClassname()
+	player.TakeWeapon( replacedName )
+	return replacedName
+}
+
+// A random index of level.itemList: once a player has learned the Titanfall skill (level.survivalTitanSkillLearned) the
+// Charge Rifle and the Sidewinder weigh SURVIVAL_ITEM_TITAN_WEAPON_WEIGHT, every other weapon 1
+function SurvivalItem_PickItemIndex()
+{
+	local weights = []
+	local total = 0
+	foreach ( i, item in level.itemList )
+	{
+		local weight = 1
+		if ( level.survivalTitanSkillLearned && ( item.itemName == "mp_weapon_defender" || item.itemName == "mp_weapon_smr" ) )
+			weight = SURVIVAL_ITEM_TITAN_WEAPON_WEIGHT
+		weights.append( weight )
+		total += weight
+	}
+
+	local pick = RandomInt( 0, total )
+	foreach ( i, weight in weights )
+	{
+		if ( pick < weight )
+			return i
+		pick -= weight
+	}
+	return weights.len() - 1
+}
+
 // Every item needs its "#SURVIVAL_ITEM_<itemName>" string registered in _remote_functions.nut
 function InitItemList()
 {
@@ -347,7 +398,8 @@ function InitItemList()
 		{ itemType = ITEM_TYPE_PRIMARY_WEAPON,	itemName = "mp_weapon_hemlok" },
 		{ itemType = ITEM_TYPE_PRIMARY_WEAPON,	itemName = "mp_weapon_sr_valkyrie" },
 		{ itemType = ITEM_TYPE_ANTI_TITAN,		itemName = "mp_weapon_mgl" },
-		{ itemType = ITEM_TYPE_ANTI_TITAN,		itemName = "mp_weapon_smr" }
+		{ itemType = ITEM_TYPE_ANTI_TITAN,		itemName = "mp_weapon_smr" },
+		{ itemType = ITEM_TYPE_ANTI_TITAN,		itemName = "mp_weapon_defender" }
 	]
 	Assert( Items.len() == SURVIVAL_ITEM_LIST_MAX )
 
@@ -537,7 +589,7 @@ function SpawnItem_Group( GroupIndex )
 
 	local SpawnPointsIndex = Random( FreePoints.len() ? FreePoints : level.itemSpawnGroup[GroupIndex] )
 	local ItemSpawnPoint = level.itemSpawnPoints[SpawnPointsIndex]
-	local ItemIndex = RandomInt( 0, level.itemList.len() )
+	local ItemIndex = SurvivalItem_PickItemIndex()
 	local ItemInfo = level.itemList[ItemIndex]
 
 	if ( level.items[SpawnPointsIndex] != null )
@@ -574,7 +626,7 @@ function SpawnAllItem()
 		{
 			local SpawnPointsIndex = ( GroupIndex * SURVIVAL_ITEM_SPAWN_GROUP_ELEMENT ) + j
 			local ItemSpawnPoint = level.itemSpawnPoints[SpawnPointsIndex]
-			local ItemIndex = RandomInt( 0, level.itemList.len() )
+			local ItemIndex = SurvivalItem_PickItemIndex()
 			local ItemInfo = level.itemList[ItemIndex]
 
 			level.items[SpawnPointsIndex] = CreateDropItem( ItemSpawnPoint.pos, ItemSpawnPoint.angles, ItemInfo.itemType, ItemInfo.itemName )

@@ -135,6 +135,7 @@ function main()
 	{
 		IncludeScript( "mp/_evac_survival", this )
 		Globalize( SurvivalShouldRunEvac )
+		Globalize( SurvivalEvacMain )	// the epilogue at the time limit (Survival_RunEpilogueEvac)
 	}
 
 	//GM_AddEndGameFunc( EvacMain )

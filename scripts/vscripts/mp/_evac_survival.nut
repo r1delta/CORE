@@ -7,6 +7,9 @@ const SURVIVAL_EVAC_SHIP_ARRIVE_WAIT = 60.0
 const SURVIVAL_EVAC_SHIP_HP = 30000			// 32767 at most
 const SURVIVAL_EVAC_SHIP_SHIELD = 30000
 
+level.survivalEvacCalled <- false		// SurvivalEvacMain has been called
+level.survivalEvacRunning <- false		// and it found an evac point: its dropship decides the match
+
 // Calls the evac EvacTimeLimit seconds into the match (null: never), or from EvacTeamCheckTime seconds on once no more
 // than TeamCountLimit survivor teams have players
 function SurvivalShouldRunEvac( EvacTimeLimit, EvacTeamCheckTime, TeamCountLimit )
@@ -62,8 +65,13 @@ function InitLevelEvac()
 	}
 }
 
+// Called once: by SurvivalShouldRunEvac, or at the time limit on a map with the closing ring (Survival_RunEpilogueEvac)
 function SurvivalEvacMain()
 {
+	if ( level.survivalEvacCalled )
+		return
+	level.survivalEvacCalled = true
+
 	InitLevelEvac()
 
 	local chaseTeam = TEAM_IMC
@@ -85,6 +93,7 @@ function SurvivalEvacMain()
 		return
 	}
 
+	level.survivalEvacRunning = true
 	FlagSet( "Disable_SPECTRE" )	// no new AI Spectres once the evac is called
 
 	local scriptRef = CreateEvacShipIcon( evacNode )
