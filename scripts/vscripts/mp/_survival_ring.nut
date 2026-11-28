@@ -19,6 +19,8 @@ const SURVIVAL_RING_CLOSED_TIME = 840	// seconds of play when the ring reaches S
 const SURVIVAL_RING_FINAL_RADIUS = 2500
 const SURVIVAL_RING_START_MARGIN = 1000	// beyond the edge of the farthest point of interest
 const SURVIVAL_RING_OOB_TIME = 10		// seconds outside the ring before the out-of-bounds timer kills
+const SURVIVAL_RING_SPAWN_MARGIN = 1000	// a spawn point is used only this far inside the ring (about 12 s of its closing)
+const SURVIVAL_RING_SPAWN_FALLBACK = 8	// with none inside, the spawn points nearest the ring's center that are tried
 
 // The evac point: the AI node nearest the ring's center, within SURVIVAL_RING_FINAL_RADIUS, with open sky above a
 // dropship-sized hull and room around it
@@ -28,12 +30,14 @@ const SURVIVAL_RING_EVAC_CLEARANCE = 400		// free distance in 16 directions, SUR
 const SURVIVAL_RING_EVAC_CLEARANCE_HEIGHT = 128
 const SURVIVAL_RING_EVAC_MAX_TESTS = 300
 const SURVIVAL_RING_SPACE_NODE_HEIGHT = 30000	// the dropship's space node: high above the evac point, inside the world's coordinates
+const SURVIVAL_RING_SPACE_NODE_MAX_XY = 16000	// and this near the map's middle: its flyby animation (ds_space_flyby_dropshipA) reaches over 7000 units out
 const SURVIVAL_RING_SPECTATOR_HEIGHT = 1500	// the evac's spectator camera: above the evac point, looking down
 
 function main()
 {
 	Globalize( SurvivalRing_Start )
 	Globalize( SurvivalRing_Clear )
+	Globalize( SurvivalRing_FilterSpawnpoints )
 	// run by SurvivalEvacMain in the scope of mp/_evac.nut, where this file's own functions are not found
 	Globalize( SurvivalRing_SetupEvac )
 	Globalize( SurvivalRing_FindEvacPoint )
@@ -85,11 +89,14 @@ function SurvivalRing_SetupEvac()
 	local toCenter = center - pos
 	CreateInfoTarget( pos, Vector( 0, atan2( toCenter.y, toCenter.x ) * 180.0 / PI, 0 ), "survival_ring_evac_node" )
 	Evac_AddLocation( "survival_ring_evac_node", pos + Vector( 0, 0, SURVIVAL_RING_SPECTATOR_HEIGHT ), Vector( 80, 0, 0 ) )
-	Evac_SetSpaceNode( CreateInfoTarget( Vector( pos.x, pos.y, SURVIVAL_RING_SPACE_NODE_HEIGHT ), Vector( 0, 0, 0 ), "survival_ring_space_node" ) )
+	local spaceX = max( -SURVIVAL_RING_SPACE_NODE_MAX_XY, min( SURVIVAL_RING_SPACE_NODE_MAX_XY, pos.x ) )
+	local spaceY = max( -SURVIVAL_RING_SPACE_NODE_MAX_XY, min( SURVIVAL_RING_SPACE_NODE_MAX_XY, pos.y ) )
+	Evac_SetSpaceNode( CreateInfoTarget( Vector( spaceX, spaceY, SURVIVAL_RING_SPACE_NODE_HEIGHT ), Vector( 0, 0, 0 ), "survival_ring_space_node" ) )
 
 	printt( "Survival: the evac dropship comes to " + pos + ", " + Distance2D( pos, center ).tointeger() + " from the ring's center" )
 }
 
+// Brush-only traces: the survivors, AI and Titans gathered at the ring's center by the epilogue do not block the dropship's place
 function SurvivalRing_FindEvacPoint( center )
 {
 	local candidates = []
@@ -112,7 +119,7 @@ function SurvivalRing_FindEvacPoint( center )
 
 		local pos = candidate.pos
 		local start = pos + Vector( 0, 0, 16 )
-		local sky = TraceHull( start, Vector( start.x, start.y, SURVIVAL_RING_SPACE_NODE_HEIGHT ), hullMins, hullMaxs, null, TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_NONE )
+		local sky = TraceHull( start, Vector( start.x, start.y, SURVIVAL_RING_SPACE_NODE_HEIGHT ), hullMins, hullMaxs, null, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
 		if ( sky.startSolid || ( sky.fraction < 1.0 && !sky.hitSky ) )
 			continue
 
@@ -121,7 +128,7 @@ function SurvivalRing_FindEvacPoint( center )
 		for ( local i = 0; i < 16 && clear; i++ )
 		{
 			local yaw = i * 22.5 * PI / 180.0
-			if ( TraceLine( side, side + Vector( cos( yaw ), sin( yaw ), 0 ) * SURVIVAL_RING_EVAC_CLEARANCE, null, TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_NONE ).fraction < 1.0 )
+			if ( TraceLine( side, side + Vector( cos( yaw ), sin( yaw ), 0 ) * SURVIVAL_RING_EVAC_CLEARANCE, null, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE ).fraction < 1.0 )
 				clear = false
 		}
 		if ( clear )
@@ -140,9 +147,34 @@ function SurvivalRing_CompareDist( a, b )
 	return 0
 }
 
+// FindSpawnPoint (mp/spawn.nut): the spawn points inside the ring, SURVIVAL_RING_SPAWN_MARGIN from its edge, in their rated
+// order; with none, the SURVIVAL_RING_SPAWN_FALLBACK nearest its center. Without the ring, all of them.
+function SurvivalRing_FilterSpawnpoints( spawnpoints )
+{
+	if ( level.survivalRingCenter == null )
+		return spawnpoints
+
+	local center = Vector( GetConVarFloat( "r1d_border_center_x" ), GetConVarFloat( "r1d_border_center_y" ), 0 )
+	local maxDist = GetConVarFloat( "r1d_border_radius" ) - SURVIVAL_RING_SPAWN_MARGIN
+	local inside = []
+	foreach ( spawnpoint in spawnpoints )
+	{
+		if ( Distance2D( spawnpoint.GetOrigin(), center ) <= maxDist )
+			inside.append( spawnpoint )
+	}
+	if ( inside.len() )
+		return inside
+
+	local nearest = ArrayClosest( spawnpoints, center )
+	if ( nearest.len() > SURVIVAL_RING_SPAWN_FALLBACK )
+		nearest.resize( SURVIVAL_RING_SPAWN_FALLBACK )
+	return nearest
+}
+
 // the SDK's defaults of what SurvivalRing_Start changes (worldborder.cpp)
 function SurvivalRing_Clear()
 {
 	ServerCommand( "fnf_ring_shrink stop" )
 	ServerCommand( "r1d_border_enable -1; r1d_border_shape 0; r1d_border_center_x 0; r1d_border_center_y 0; r1d_border_radius 12000; r1d_border_pushback 1; r1d_border_oob_time 5; r1d_border_color \"0 200 255\"" )
+	level.survivalRingCenter = null
 }

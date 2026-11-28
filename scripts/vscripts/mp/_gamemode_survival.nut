@@ -54,6 +54,8 @@ const SURVIVAL_MINION_DETECTOR_PERIOD = 0.5
 
 const SURVIVAL_START_POINT_HOLD_TIME = 10.0			// seconds a start point stays kept for the player it was given to
 
+const SURVIVAL_PLAYER_TITAN_HULL_SCALE = 0.5		// a player's Titan has this much of its usual hull health
+
 // The player settings of a player on the Spectre team: a Spectre's body and first person arms, as the Spectre Camo burn card
 const SURVIVAL_SPECTRE_PLAYER_SETTINGS = "pilot_spectre"
 
@@ -89,6 +91,7 @@ function main()
 	SetCallback_OnChangeLoadout( ChangeLoadout )
 
 	AddSpawnCallback( "npc_spectre", OnSpawnSpectre )
+	AddSpawnCallback( "npc_titan", Survival_OnTitanSpawned )
 	AddCallback_OnTitanBecomesPilot( Survival_OnTitanBecomesPilot )
 	AddCallback_OnPilotBecomesTitan( Survival_OnPilotBecomesTitan )
 	SetCallback_TitanBuildRuleFunc( eTitanBuildRule.RULE_TIME, eTitanBuildEvent.START, OnStartTitanBuildProgress )
@@ -640,6 +643,11 @@ function CheckGameResult()
 
 	if ( GameTime.TimeSpentInCurrentState() > timeLimit )
 	{
+		// A map with the closing ring has an epilogue: the evac dropship comes to the ring's center for every team still
+		// alive, and it decides the match (SetEvacGameResult). Without an evac point the living teams win now.
+		if ( level.pointsOfInterest && IsSurvivor() && Survival_RunEpilogueEvac() )
+			return false
+
 		// every team with a living survivor wins
 		level.nv.winningTeam = 0
 		local playerArray = GetPlayerArray()
@@ -1052,6 +1060,45 @@ function OnSpawnSpectre( spectre )
 	spectre.SetHealth( SURVIVAL_SPECTRE_HP_MAX + level.SpectreAddedHP )
 }
 
+// The evac of the epilogue, or the one already called (a single team left). True while it runs.
+function Survival_RunEpilogueEvac()
+{
+	if ( !level.survivalEvacCalled )
+	{
+		printt( "Survival: time limit, the epilogue evac for every team left" )
+		thread SurvivalEvacMain()	// decides whether it runs before its first wait
+	}
+
+	return level.survivalEvacRunning
+}
+
+// A player's Titan (the Titanfall skill) gets SURVIVAL_PLAYER_TITAN_HULL_SCALE of its hull health. Its boss player is set
+// after the spawn; the AI Titans have none. The mark is on the soul, which stays with the Titan through embarking and
+// disembarking: the npc_titan made at a disembark has the halved health already (TransferHealth).
+function Survival_OnTitanSpawned( titan )
+{
+	thread Survival_ScalePlayerTitanHull( titan )
+}
+
+function Survival_ScalePlayerTitanHull( titan )
+{
+	WaitEndFrame()
+
+	if ( !IsValid( titan ) )
+		return
+
+	local soul = titan.GetTitanSoul()
+	local boss = titan.GetBossPlayer()
+	if ( !IsValid( soul ) || "survivalHullScaled" in soul.s || !IsValid( boss ) || !boss.IsPlayer() )
+		return
+
+	soul.s.survivalHullScaled <- true
+	local maxHealth = ( titan.GetMaxHealth() * SURVIVAL_PLAYER_TITAN_HULL_SCALE ).tointeger()
+	printt( "Survival: " + boss.GetPlayerName() + "'s Titan hull " + titan.GetMaxHealth() + " -> " + maxHealth )
+	titan.SetMaxHealth( maxHealth )
+	titan.SetHealth( min( titan.GetHealth(), maxHealth ) )
+}
+
 function Survival_OnTitanBecomesPilot( player, npc_titan )
 {
 	UpdateMaxHP( player )
@@ -1210,6 +1257,13 @@ function EnableTitanBuild( player )
 	print_digm( "Start!!!" )
 	local PlayerIndex = player.GetPlayerIndex()
 	level.PlayerDatas[PlayerIndex].IsEnableTitanBuild = true
+
+	// the first Titanfall skill of the match: the crates hold the Charge Rifle and the Sidewinder more often (_gamemode_survival_item)
+	if ( !level.survivalTitanSkillLearned )
+	{
+		level.survivalTitanSkillLearned = true
+		printt( "Survival: " + player.GetPlayerName() + " learned Titanfall first, more Charge Rifles and Sidewinders in the crates" )
+	}
 
 	player.SetTitanRespawnTime( Time() + player.GetTitanBuildTime() )
 

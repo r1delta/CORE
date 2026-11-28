@@ -986,7 +986,8 @@ function FindSpawnPoint( player, isTitan = false, spawnDataIndex = null )
 	}
 	EndSpawnDataTelemetry( player, spawnDataToken )
 
-	spawnpoints = isTitan ? SpawnPoints_GetTitan() : SpawnPoints_GetPilot()
+	// Survival's closing ring: only the spawn points inside it (mp/_survival_ring.nut)
+	spawnpoints = SurvivalRing_FilterSpawnpoints( isTitan ? SpawnPoints_GetTitan() : SpawnPoints_GetPilot() )
 
 	local spawnpoint = GetBestSpawnpoint( player, spawnpoints, spawnpointType )
 	if ( !spawnpoint )
