@@ -1239,21 +1239,24 @@ function ClientCodeCallback_PlayerDidDamage( params )
 	params.hitIneffective				<- hitIneffective
 	params.hitWeakpoint 				<- hitWeakpoint
 
+	// Shotguns report your origin instead of the damage position on client
+	// damagePosition isnt used here in the regular game, but it might help someone eventually
+	if ( IsValid( victim ) && ( isShotgun || !damagePosition || !IsValid( damagePosition ) || ( damagePosition.x <= 0 && damagePosition.z <= 0 ) ) )
+	{
+		damagePosition = victim.GetWorldSpaceCenter()
+		params.damagePosition = damagePosition
+	}
+
 	if ( showCrosshairHitIndicator )
 	{
 		Tracker_PlayerAttackedTarget( player, victim )
 
 		TryShowHitIndicator( hitWeakpoint, hitIneffective )
-
-		// Shotguns report your origin instead of the damage position on client
-		// damagePosition isnt used here in the regular game, but it might help someone eventually
-		if ( isShotgun )
-			damagePosition = victim.GetWorldSpaceCenter()
 	}
 	// --- R1DELTA DAMAGE NUMBERS START ---
 	if ( GetConVarInt( "delta_damage_numbers" ) == 1 && IsValid( victim ) )
 	{
-	    if ( showCrosshairHitIndicator && ("damagePosition" in params) && (damageAmount > 0 )) // Don't show for 0 damage
+	    if ( showCrosshairHitIndicator && (damageAmount > 0 )) // Don't show for 0 damage
 	    {
 	        local isCritical = (damageType & DF_CRITICAL) != 0
 	        local pos = victim.EyePosition() //("damagePosition" in params && params.damagePosition != Vector(0,0,0)) ? params.damagePosition : victim.GetWorldSpaceCenter()
