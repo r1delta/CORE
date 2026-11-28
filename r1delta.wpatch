@@ -16,8 +16,6 @@ engine.dll,text,0x28E4D0,48,C3
 engine.dll,text,0x142DDE,74,EB
 ; don't let the engine make threads for tfonet (its CRT thread entry exits at once)
 engine.dll,text,0x48AEE8,75 0F,90 90
-; invalidate ReconnectClients signon state (0xFF > 9) so clients cleanly auto-retry across changelevel without ever matching SIGNONSTATE_SPAWN (6)
-engine.dll,text,0x137C50,BA 02 00 00 00,BA FF 00 00 00
 
 ; ---------------------------------------------------------------------------
 ; server_local.dll
