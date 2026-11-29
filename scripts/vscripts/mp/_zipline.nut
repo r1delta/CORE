@@ -933,48 +933,57 @@ function CodeCallback_ZiplineStart( player, zipline )
 		//Doing this for a myriad of reasons on the server as opposed to on the client like the rest
 		//of the jump jet effects. Since ziplining isn't all that common an action it should be fine
 
- 		//create left jump jetfriendly
-	 	local leftJumpJetFriendly = CreateEntity( "info_particle_system" )
-		leftJumpJetFriendly.kv.start_active = 1
-		leftJumpJetFriendly.kv.VisibilityFlags = 2
-		leftJumpJetFriendly.kv.effect_name = jumpJetEffectFriendlyName
-		leftJumpJetFriendly.SetName( UniqueString() )
-		leftJumpJetFriendly.SetParent( player, "vent_left_back", false, 0 )
-		leftJumpJetFriendly.SetTeam( playerTeam )
-		leftJumpJetFriendly.SetOwner( player)
-		DispatchSpawn( leftJumpJetFriendly, false )
+		// Some models such as grunts, sarah, etc may not have these attachments
+		if ( player.LookupAttachment( "vent_left_back" ) > 0 )
+		{
+ 			//create left jump jetfriendly
+	 		local leftJumpJetFriendly = CreateEntity( "info_particle_system" )
+			leftJumpJetFriendly.kv.start_active = 1
+			leftJumpJetFriendly.kv.VisibilityFlags = 2
+			leftJumpJetFriendly.kv.effect_name = jumpJetEffectFriendlyName
+			leftJumpJetFriendly.SetName( UniqueString() )
+			leftJumpJetFriendly.SetParent( player, "vent_left_back", false, 0 )
+			leftJumpJetFriendly.SetTeam( playerTeam )
+			leftJumpJetFriendly.SetOwner( player)
+			DispatchSpawn( leftJumpJetFriendly, false )
 
-		//now create right jump jet	for friendly
-		local rightJumpJetFriendly = CreateEntity( "info_particle_system" )
-		rightJumpJetFriendly.kv.start_active = 1
-		rightJumpJetFriendly.kv.VisibilityFlags = 2
-		rightJumpJetFriendly.kv.effect_name = jumpJetEffectFriendlyName
-		rightJumpJetFriendly.SetName( UniqueString() )
-		rightJumpJetFriendly.SetParent( player, "vent_right_back", false, 0 )
-		rightJumpJetFriendly.SetTeam( playerTeam )
-		rightJumpJetFriendly.SetOwner( player)
-		DispatchSpawn( rightJumpJetFriendly, false )
+			//now create right jump jet	for friendly
+			local rightJumpJetFriendly = CreateEntity( "info_particle_system" )
+			rightJumpJetFriendly.kv.start_active = 1
+			rightJumpJetFriendly.kv.VisibilityFlags = 2
+			rightJumpJetFriendly.kv.effect_name = jumpJetEffectFriendlyName
+			rightJumpJetFriendly.SetName( UniqueString() )
+			rightJumpJetFriendly.SetParent( player, "vent_right_back", false, 0 )
+			rightJumpJetFriendly.SetTeam( playerTeam )
+			rightJumpJetFriendly.SetOwner( player)
+			DispatchSpawn( rightJumpJetFriendly, false )
 
 
-		//create left jump jet for enemy
-		local leftJumpJetEnemy = CreateEntity( "info_particle_system" )
-		leftJumpJetEnemy.kv.start_active = 1
-		leftJumpJetEnemy.kv.VisibilityFlags = 4
-		leftJumpJetEnemy.kv.effect_name = jumpJetEffectEnemyName
-		leftJumpJetEnemy.SetName( UniqueString() )
-		leftJumpJetEnemy.SetParent( player, "vent_left_back", false, 0 )
-		leftJumpJetEnemy.SetTeam( playerTeam )
-		DispatchSpawn( leftJumpJetEnemy, false )
+			//create left jump jet for enemy
+			local leftJumpJetEnemy = CreateEntity( "info_particle_system" )
+			leftJumpJetEnemy.kv.start_active = 1
+			leftJumpJetEnemy.kv.VisibilityFlags = 4
+			leftJumpJetEnemy.kv.effect_name = jumpJetEffectEnemyName
+			leftJumpJetEnemy.SetName( UniqueString() )
+			leftJumpJetEnemy.SetParent( player, "vent_left_back", false, 0 )
+			leftJumpJetEnemy.SetTeam( playerTeam )
+			DispatchSpawn( leftJumpJetEnemy, false )
 
-		//now create right jump jet	for enemy
-		local rightJumpJetEnemy = CreateEntity( "info_particle_system" )
-		rightJumpJetEnemy.kv.start_active = 1
-		rightJumpJetEnemy.kv.VisibilityFlags = 4
-		rightJumpJetEnemy.kv.effect_name = jumpJetEffectEnemyName
-		rightJumpJetEnemy.SetName( UniqueString() )
-		rightJumpJetEnemy.SetParent( player, "vent_right_back", false, 0 )
-		rightJumpJetEnemy.SetTeam( playerTeam )
-		DispatchSpawn( rightJumpJetEnemy, false )
+			//now create right jump jet	for enemy
+			local rightJumpJetEnemy = CreateEntity( "info_particle_system" )
+			rightJumpJetEnemy.kv.start_active = 1
+			rightJumpJetEnemy.kv.VisibilityFlags = 4
+			rightJumpJetEnemy.kv.effect_name = jumpJetEffectEnemyName
+			rightJumpJetEnemy.SetName( UniqueString() )
+			rightJumpJetEnemy.SetParent( player, "vent_right_back", false, 0 )
+			rightJumpJetEnemy.SetTeam( playerTeam )
+			DispatchSpawn( rightJumpJetEnemy, false )
+
+			player.s.ziplineEffects.append( leftJumpJetFriendly	)
+			player.s.ziplineEffects.append( rightJumpJetFriendly )
+			player.s.ziplineEffects.append( leftJumpJetEnemy )
+			player.s.ziplineEffects.append( rightJumpJetEnemy )
+		}
 
 		//sparks from the hand
 		local handSparks = CreateEntity( "info_particle_system" )
@@ -993,11 +1002,6 @@ function CodeCallback_ZiplineStart( player, zipline )
 		handSparks2.SetName( UniqueString() )
 		handSparks2.SetParent( player, "L_HAND", false, 0 )
 		DispatchSpawn( handSparks2, false )
-
-		player.s.ziplineEffects.append( leftJumpJetFriendly	)
-		player.s.ziplineEffects.append( rightJumpJetFriendly )
-		player.s.ziplineEffects.append( leftJumpJetEnemy )
-		player.s.ziplineEffects.append( rightJumpJetEnemy )
 
 		player.s.ziplineEffects.append( handSparks )
 		player.s.ziplineEffects.append( handSparks2 )
