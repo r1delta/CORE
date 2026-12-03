@@ -631,6 +631,7 @@ function InitPersistence()
 		mp_weapon_dmr_scope_10x = 126,
 		mp_weapon_dmr_scope_12x = 127
 		mp_titanweapon_shotgun_plasma_rifle = 128
+		mp_weapon_semipistol_slammer = 129
     }
 
     AddPersistenceEnum("modsCombined", modsCombined)
