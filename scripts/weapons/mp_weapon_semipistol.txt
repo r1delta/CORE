@@ -327,6 +327,8 @@ WeaponData
 		slammer
 		{
 			"damage_rodeo" 									"*1.5"
+			"bodygroup2_set"					"1"
+			"fx_muzzle_flash_attach"			"muzzle_flash_suppressor_sq"
 		}
 		match_trigger
 		{
