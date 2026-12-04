@@ -19655,6 +19655,285 @@
 		pin_to_sibling_corner		1
 	}
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// COOP, compact board (Frontier Defense with more than 9 listed players: one column of compact rows). cl_scoreboard.nut (InitCoopCompactLayout,
+// UpdateCoopCompactLayout) sizes these. The co-op background texture is painted for the 4 row board, so this board draws its blocks as the
+// texture does: a translucent frame (ScoreboardBackground, drawn with hud/white) with an opaque border, an opaque panel behind the player rows,
+// and right of it, after a 2 unit gap, the wave panel: wave number and name over a grey line (the title strip, 18 units), then the remaining
+// enemies and the enemy cards (cards 1 - 9 pinned to card 0 and placed in a grid by script).
+
+	ScoreboardCoopBorderTop_C
+	{
+		ControlName				ImagePanel
+		wide					700
+		tall					2
+		zpos					1009
+		visible					0
+		fillcolor				"0 0 0 255"
+		
+		pin_to_sibling			ScoreboardBackground
+		pin_corner_to_sibling	0
+		pin_to_sibling_corner	0
+	}
+
+	ScoreboardCoopBorderBottom_C
+	{
+		ControlName				ImagePanel
+		wide					700
+		tall					2
+		zpos					1009
+		visible					0
+		fillcolor				"0 0 0 255"
+		
+		pin_to_sibling			ScoreboardBackground
+		pin_corner_to_sibling	2
+		pin_to_sibling_corner	2
+	}
+
+	ScoreboardCoopBorderLeft_C
+	{
+		ControlName				ImagePanel
+		wide					2
+		tall					338
+		zpos					1009
+		visible					0
+		fillcolor				"0 0 0 255"
+		
+		pin_to_sibling			ScoreboardBackground
+		pin_corner_to_sibling	0
+		pin_to_sibling_corner	0
+	}
+
+	ScoreboardCoopBorderRight_C
+	{
+		ControlName				ImagePanel
+		wide					2
+		tall					338
+		zpos					1009
+		visible					0
+		fillcolor				"0 0 0 255"
+		
+		pin_to_sibling			ScoreboardBackground
+		pin_corner_to_sibling	1
+		pin_to_sibling_corner	1
+	}
+
+	ScoreboardCoopPlayersPanel_C
+	{
+		ControlName				ImagePanel
+		xpos					11
+		ypos					12
+		wide					311
+		tall					200
+		zpos					1009
+		visible					0
+		fillcolor				"0 0 0 255"
+		
+		pin_to_sibling			ScoreboardCompactTeammateBackground0
+		pin_corner_to_sibling	0
+		pin_to_sibling_corner	0
+	}
+
+	ScoreboardCoopWavePanel_C
+	{
+		ControlName				ImagePanel
+		xpos					2
+		ypos					12
+		wide					360
+		tall					200
+		zpos					1009
+		visible					0
+		fillcolor				"0 0 0 255"
+		
+		pin_to_sibling			ScoreboardCompactTeammateBackground0
+		pin_corner_to_sibling	0
+		pin_to_sibling_corner	1
+	}
+
+	ScoreboardCoopWaveLine_C
+	{
+		ControlName				ImagePanel
+		ypos					-18
+		wide					360
+		tall					1
+		zpos					1010
+		visible					0
+		fillcolor				"41 48 49 255"
+		
+		pin_to_sibling			ScoreboardCoopWavePanel_C
+		pin_corner_to_sibling	0
+		pin_to_sibling_corner	0
+	}
+
+	ScoreboardTD_WaveNumber_C
+	{
+		ControlName				Label
+		xpos 					8
+		ypos					7
+		zpos					1012
+		visible					0
+		auto_wide_tocontents	1
+		auto_tall_tocontents	1
+		font					ScoreboardFont
+		labelText				"WAVE NUMBER"
+		allcaps					1
+		fgcolor_override	 	"204 234 255 255"
+		
+		pin_to_sibling			ScoreboardCompactTeammateBackground0
+		pin_corner_to_sibling	0
+		pin_to_sibling_corner	1
+	}
+
+	ScoreboardTD_WaveName_C
+	{
+		ControlName				Label
+		xpos 					4
+		ypos					0
+		zpos					1012
+		visible					0
+		auto_wide_tocontents	1
+		auto_tall_tocontents	1
+		font					ScoreboardFont
+		labelText				"WAVE NAME"
+		allcaps					1
+		fgcolor_override	 	"204 234 255 255"
+		
+		pin_to_sibling			ScoreboardTD_WaveNumber_C
+		pin_corner_to_sibling	0
+		pin_to_sibling_corner	1
+	}
+
+	ScoreboardTD_RemainingEnemies_C
+	{
+		ControlName				Label
+		ypos					4
+		zpos					1012
+		visible					0
+		auto_wide_tocontents	1
+		auto_tall_tocontents	1
+		font					HudFontSmallPlain
+		labelText				"#COOP_REMAINING_ENEMIES"
+		allcaps					1
+		fgcolor_override	 	"255 255 255 255"
+		
+		pin_to_sibling			ScoreboardTD_WaveNumber_C
+		pin_corner_to_sibling	0
+		pin_to_sibling_corner	2
+	}
+
+	ScoreboardTD_WaveEnemyType_0_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		ypos						5
+		xpos						0
+		
+		pin_to_sibling				ScoreboardTD_RemainingEnemies_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		2
+	}
+
+	ScoreboardTD_WaveEnemyType_1_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	ScoreboardTD_WaveEnemyType_2_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	ScoreboardTD_WaveEnemyType_3_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	ScoreboardTD_WaveEnemyType_4_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	ScoreboardTD_WaveEnemyType_5_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	ScoreboardTD_WaveEnemyType_6_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	ScoreboardTD_WaveEnemyType_7_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	ScoreboardTD_WaveEnemyType_8_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	ScoreboardTD_WaveEnemyType_9_C
+	{
+		ControlName					CNestedPanel
+		visible						0
+		InheritProperties 			ScoreboardTD_WaveEnemy
+		
+		pin_to_sibling				ScoreboardTD_WaveEnemyType_0_C
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
 	ScoreboardTD_Star_0
 	{
 		ControlName			ImagePanel
