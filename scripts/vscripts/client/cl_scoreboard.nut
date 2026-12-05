@@ -22,6 +22,24 @@ const SCOREBOARD_COMPACT_CONNECTION_WIDTH = 22	// Connection wide; Column6 sits 
 const SCOREBOARD_COMPACT_STATUS_X = 12			// Status and Art offsets inside a compact row; both are placed
 const SCOREBOARD_COMPACT_ART_X = 23				// by PlaceCompactRowIcons, not pinned in hudscoreboard.res
 
+// Frontier Defense with more than SCOREBOARD_STOCK_MAX_TEAM_ROWS players: one column of compact rows with the player numbers in a
+// column left of them, and right of the rows the wave block (the "_C" set of hudscoreboard.res): wave number and name, remaining
+// enemies, and the enemy cards in a grid of as many columns as fit (SCOREBOARD_COOP_CARD_COLUMNS_WANTED if the rows can narrow to
+// SCOREBOARD_COOP_MIN_ROW_WIDTH for them). The blocks are drawn as on the 4 row board's background texture. Units are 480ths of the
+// screen height.
+const SCOREBOARD_COOP_NUMBER_COLUMN = 11			// player number (10) and a gap, left of the rows
+const SCOREBOARD_COOP_PANEL_GAP = 2				// players panel to wave panel (ScoreboardCoopWavePanel_C xpos)
+const SCOREBOARD_COOP_PANEL_TOP = 12				// panels' top above the first row (ScoreboardCoopPlayersPanel_C ypos)
+const SCOREBOARD_COOP_PANEL_INSET = 4			// panels to the background's right and bottom edges
+const SCOREBOARD_COOP_WAVE_PAD = 6				// inside the wave panel, left and right of the cards
+const SCOREBOARD_COOP_BOTTOM_PAD = 4				// lowest content to the panels' bottom
+const SCOREBOARD_COOP_CARD_GAP = 6				// between cards, as the stock block
+const SCOREBOARD_COOP_CARD_ROW_GAP = 5
+const SCOREBOARD_COOP_CARD_COLUMNS_WANTED = 3
+const SCOREBOARD_COOP_MAX_CARD_COLUMNS = 5
+const SCOREBOARD_COOP_MIN_ROW_WIDTH = 250
+const SCOREBOARD_COOP_FRAME_ALPHA = 132			// the frame's alpha in the co-op background texture
+
 // Multi team modes (Fireteam, Wingman FFA): the board lists the teams as groups of player rows, each under a heading. Heights
 // in 480ths of the screen height. A board uses the first set if all its groups fit under the header with it, else the compact
 // one.
@@ -321,7 +339,11 @@ function InitScoreboard_Think()
 	local numTeamPlayers = min( GetNumTeamPlayers(), SCOREBOARD_COMPACT_MAX_TEAM_ROWS )
 	file.compact <- numTeamPlayers > SCOREBOARD_STOCK_MAX_TEAM_ROWS
 	file.compactHeaderIcons <- []	// { icon, team, resIndex (-1: connection) }, placed by PlaceCompactHeaderIcons
-	file.compactTeams <- { MyTeam = myTeam, EnemyTeam = enemyTeam }	// res group name -> team of its rows
+	// res group name -> team of its rows; co-op lists one team, and the compact board has no column for the other
+	if ( GAMETYPE == COOPERATIVE )
+		file.compactTeams <- { MyTeam = myTeam }
+	else
+		file.compactTeams <- { MyTeam = myTeam, EnemyTeam = enemyTeam }
 
 	file.numScoreColums <- 0
 	file.header_default_color <- [155, 178, 194]
@@ -712,7 +734,16 @@ function ShowScoreboard()
 			winningTeam = level.nv.attackingTeam
 			losingTeam = GetOtherTeam( winningTeam )
 
-			file.background.SetImage( SCOREBOARD_MATERIAL_COOP_BACKGROUND )
+			if ( file.compact )
+			{
+				// the frame only: the texture's panels fit the 4 row board (UpdateCoopCompactLayout draws this board's)
+				file.background.SetImage( "hud/white" )
+				file.background.SetColor( [ 0, 0, 0, SCOREBOARD_COOP_FRAME_ALPHA ] )
+			}
+			else
+			{
+				file.background.SetImage( SCOREBOARD_MATERIAL_COOP_BACKGROUND )
+			}
 
 			file.teamElems[losingTeam].logo.Hide()
 			file.teamElems[losingTeam].score.Hide()
@@ -759,6 +790,9 @@ function ShowScoreboard()
 					file.header.gametypeDesc.SetText( "#COOP_EOG_DEFEAT_SCOREBOARD_DESC", (level.lastWaveIdx - 1 ), level.nv.TDNumWaves )
 				HideAllWaveEnemyTypeElems()
 			}
+
+			if ( file.compact )
+				UpdateCoopCompactLayout()
 		}
 		else if ( teamScore[myTeam] >= teamScore[enemyTeam] )
 		{
@@ -1783,7 +1817,8 @@ function AddColumnsForGameMode( scoreboard )
 
 // The wave block (wave number/name, remaining enemies, enemy type boxes) is pinned under a player row in hudscoreboard.res: under row 3 (the 4th)
 // for the 4 rows of vanilla Frontier Defense, which is on top of the player rows as soon as the board has more. The res has one copy of the block
-// per row 4 - 8 ("..._R<n>", pinned under row n): the copy under the last listed row is used, the others stay hidden.
+// per row 4 - 8 ("..._R<n>", pinned under row n): the copy under the last listed row is used, the others stay hidden. The compact board (more
+// than SCOREBOARD_STOCK_MAX_TEAM_ROWS rows) uses the "_C" copy right of its rows (InitCoopCompactLayout).
 function InitCoopScoreboard( scoreboard, numRows )
 {
 	file.CoopWaveNumber				<- null
@@ -1797,8 +1832,12 @@ function InitCoopScoreboard( scoreboard, numRows )
 	file.CoopStars[1]				<- null
 	file.CoopStars[2]				<- null
 
-	// hudscoreboard.res has stock rows 0 - 8 (and wave block copies for the last row 4 - 8)
-	local waveSuffix = numRows > 4 ? "_R" + ( min( numRows, SCOREBOARD_STOCK_MAX_TEAM_ROWS ) - 1 ) : ""
+	// hudscoreboard.res has stock rows 0 - 8 (and wave block copies for the last row 4 - 8, and for the compact rows)
+	local waveSuffix = ""
+	if ( file.compact )
+		waveSuffix = "_C"
+	else if ( numRows > 4 )
+		waveSuffix = "_R" + ( numRows - 1 )
 
 	if ( waveSuffix != "" )
 	{
@@ -2131,8 +2170,16 @@ function InitCompactLayout( scoreboard, numTeamPlayers, myTeam )
 	local teamGap = (SCOREBOARD_COMPACT_TEAM_GAP * resMultiplier).tointeger()
 	local rightPad = (5 * resMultiplier).tointeger()
 	local screenMargin = (8 * resMultiplier).tointeger()
-	local maxRowWidth = ((level.screenSize[0] - 2 * screenMargin - teamGap - rightPad) / 2 - scoreWidth).tointeger()
-	local rowWidth = min( (SCOREBOARD_COMPACT_ROW_WIDTH * resMultiplier).tointeger(), maxRowWidth )
+	local rowWidth
+	if ( GAMETYPE == COOPERATIVE )
+	{
+		rowWidth = InitCoopCompactLayout( scoreboard, myTeam, numTeamPlayers, scoreWidth, screenMargin )
+	}
+	else
+	{
+		local maxRowWidth = ((level.screenSize[0] - 2 * screenMargin - teamGap - rightPad) / 2 - scoreWidth).tointeger()
+		rowWidth = min( (SCOREBOARD_COMPACT_ROW_WIDTH * resMultiplier).tointeger(), maxRowWidth )
+	}
 
 	// Winning team block at the header's left edge, losing team block right of it (offset used by ShowScoreboard).
 	file.compactTeamOffset <- scoreWidth + rowWidth + teamGap
@@ -2150,6 +2197,8 @@ function InitCompactLayout( scoreboard, numTeamPlayers, myTeam )
 	local separatorHeight = (SCOREBOARD_PLAYER_SEPARATOR_HEIGHT * resMultiplier).tointeger()
 	local width = 2 * (scoreWidth + rowWidth) + teamGap + rightPad
 	local height = file.header.background.GetHeight() + (rowHeight + separatorHeight) * numTeamPlayers - separatorHeight + (6 * resMultiplier).tointeger()
+	if ( GAMETYPE == COOPERATIVE )
+		width = file.coopCompact.width	// the height follows the content: UpdateCoopCompactLayout
 	file.background.SetWidth( width )
 	file.background.SetHeight( height )
 	file.background.SetY( 0 )
@@ -2177,6 +2226,118 @@ function InitCompactLayout( scoreboard, numTeamPlayers, myTeam )
 	local columnWidth = (SCOREBOARD_COMPACT_COLUMN_WIDTH * resMultiplier).tointeger()
 	local nameEnd = rowWidth - ((SCOREBOARD_COMPACT_CONNECTION_WIDTH + 1) * resMultiplier).tointeger() - columnWidth * file.numScoreColums
 	file.compactNameWidth <- max( 0, nameEnd - (SCOREBOARD_COMPACT_NAME_X * resMultiplier).tointeger() )
+}
+
+// Co-op compact board: the row width, and file.coopCompact for UpdateCoopCompactLayout. The player numbers move to a column left of
+// the rows (in the compact rows they are pinned at the row's left edge, under the mic). The enemy cards go in a grid of as many columns
+// as fit, at least SCOREBOARD_COOP_CARD_COLUMNS_WANTED if narrowing the rows (not under SCOREBOARD_COOP_MIN_ROW_WIDTH) makes room for
+// them; cards 1 - 9 are pinned to card 0's top left corner.
+function InitCoopCompactLayout( scoreboard, myTeam, numTeamPlayers, scoreWidth, screenMargin )
+{
+	local resMultiplier = level.screenSize[1] / 480.0
+	local cards = file.CoopWaveEnemyTypeArray
+	local cardWidth = cards[0].GetWidth()
+	local cardHeight = cards[0].GetHeight()
+	local cardGap = (SCOREBOARD_COOP_CARD_GAP * resMultiplier).tointeger()
+	local cardRowGap = (SCOREBOARD_COOP_CARD_ROW_GAP * resMultiplier).tointeger()
+	local numberColumn = (SCOREBOARD_COOP_NUMBER_COLUMN * resMultiplier).tointeger()
+	local panelGap = (SCOREBOARD_COOP_PANEL_GAP * resMultiplier).tointeger()
+	local inset = (SCOREBOARD_COOP_PANEL_INSET * resMultiplier).tointeger()
+	local wavePad = (SCOREBOARD_COOP_WAVE_PAD * resMultiplier).tointeger()
+
+	// screen width left for the rows and the cards
+	local room = level.screenSize[0] - 2 * screenMargin - scoreWidth - numberColumn - panelGap - 2 * wavePad - inset
+	local rowWidth = min( (SCOREBOARD_COMPACT_ROW_WIDTH * resMultiplier).tointeger(), room )
+	local columns = (room - rowWidth + cardGap) / (cardWidth + cardGap)
+	if ( columns < SCOREBOARD_COOP_CARD_COLUMNS_WANTED )
+	{
+		local wantedWidth = SCOREBOARD_COOP_CARD_COLUMNS_WANTED * (cardWidth + cardGap) - cardGap
+		rowWidth = max( (SCOREBOARD_COOP_MIN_ROW_WIDTH * resMultiplier).tointeger(), min( rowWidth, room - wantedWidth ) )
+		columns = (room - rowWidth + cardGap) / (cardWidth + cardGap)
+	}
+	columns = max( 1, min( columns, SCOREBOARD_COOP_MAX_CARD_COLUMNS ) )
+
+	for ( local i = 1; i < cards.len(); i++ )
+		cards[i].SetPos( -(i % columns) * (cardWidth + cardGap), -(i / columns) * (cardHeight + cardRowGap) )
+
+	// offsets from a pinned corner point away from the sibling: the first row moves right, the numbers left of their rows
+	local rows = file.playerElems[myTeam]
+	rows[0].background.SetPos( numberColumn, 0 )
+	foreach ( row in rows )
+		row.playerNumber.SetPos( numberColumn, 0 )
+
+	local cardsWidth = columns * cardWidth + (columns - 1) * cardGap
+	local wavePanelWidth = wavePad + cardsWidth + wavePad
+	local layout = {
+		columns = columns,
+		cardHeight = cardHeight,
+		cardRowGap = cardRowGap,
+		width = scoreWidth + numberColumn + rowWidth + panelGap + wavePanelWidth + inset,
+		panelTop = (SCOREBOARD_COOP_PANEL_TOP * resMultiplier).tointeger(),
+		inset = inset,
+		bottomPad = (SCOREBOARD_COOP_BOTTOM_PAD * resMultiplier).tointeger(),
+		firstRow = rows[0].background,
+		lastRow = rows[numTeamPlayers - 1].background,
+		playersPanel = HudElement( "ScoreboardCoopPlayersPanel_C", scoreboard ),
+		wavePanel = HudElement( "ScoreboardCoopWavePanel_C", scoreboard ),
+		waveLine = HudElement( "ScoreboardCoopWaveLine_C", scoreboard ),
+		borders = [],
+		bordersAcross = []	// top and bottom
+	}
+	layout.playersPanel.SetWidth( numberColumn + rowWidth )
+	layout.wavePanel.SetWidth( wavePanelWidth )
+	layout.waveLine.SetWidth( wavePanelWidth )
+	foreach ( side in [ "Left", "Right" ] )
+		layout.borders.append( HudElement( "ScoreboardCoopBorder" + side + "_C", scoreboard ) )
+	foreach ( side in [ "Top", "Bottom" ] )
+		layout.bordersAcross.append( HudElement( "ScoreboardCoopBorder" + side + "_C", scoreboard ) )
+	foreach ( elem in layout.bordersAcross )
+		elem.SetWidth( layout.width )
+
+	file.coopCompact <- layout
+	return rowWidth
+}
+
+// Each frame: the background (and its panels) down to the lowest of the rows, the left column (retries remaining) and the wave
+// block's last row of cards shown. The background is centred on the screen, so its top moves with its height: the bottoms are
+// measured from it.
+function UpdateCoopCompactLayout()
+{
+	local layout = file.coopCompact
+
+	local shown = 0
+	foreach ( elem in file.CoopWaveEnemyTypeArray )
+	{
+		if ( elem.IsVisible() )
+			shown++
+	}
+	local waveBottom = file.CoopWaveRemainingEnemies.GetAbsY() + file.CoopWaveRemainingEnemies.GetHeight()
+	if ( shown > 0 )
+	{
+		local cardRows = (shown + layout.columns - 1) / layout.columns
+		local firstCard = file.CoopWaveEnemyTypeArray[0]
+		waveBottom = firstCard.GetAbsY() + cardRows * (layout.cardHeight + layout.cardRowGap) - layout.cardRowGap
+	}
+
+	local top = file.background.GetAbsY()
+	local bottom = layout.lastRow.GetAbsY() + layout.lastRow.GetHeight()
+	bottom = max( bottom, file.CoopWaveContinuesCount.GetAbsY() + file.CoopWaveContinuesCount.GetHeight() )
+	bottom = max( bottom, waveBottom )
+	local height = bottom + layout.bottomPad + layout.inset - top
+	file.background.SetHeight( height )
+	foreach ( elem in layout.borders )
+		elem.SetHeight( height )
+
+	local panelHeight = height - layout.inset - (layout.firstRow.GetAbsY() - layout.panelTop - top)
+	layout.playersPanel.SetHeight( panelHeight )
+	layout.wavePanel.SetHeight( panelHeight )
+
+	foreach ( elem in [ layout.playersPanel, layout.wavePanel, layout.waveLine ] )
+		elem.Show()
+	foreach ( elem in layout.borders )
+		elem.Show()
+	foreach ( elem in layout.bordersAcross )
+		elem.Show()
 }
 
 // The compact Status and Art panels and the compact header icons are placed here from the row backgrounds instead
