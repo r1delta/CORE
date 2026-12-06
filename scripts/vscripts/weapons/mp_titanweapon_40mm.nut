@@ -8,7 +8,7 @@ const TANK_BUSTER_40MM_SFX_LOOP = "Weapon_Vortex_Gun.ExplosiveWarningBeep"
 const TITAN_40MM_EXPLOSION_SOUND = "Weapon.Explosion_Med"
 const MORTAR_SHOT_SFX_LOOP	= "Weapon_ARL.Projectile"
 
-AMMO_BODYGROUP_COUNT <- 10
+AMMO_BODYGROUP_COUNT <- self.GetWeaponModSetting( "ammo_clip_size" )
 
 function W40mmPrecache()
 {

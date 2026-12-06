@@ -1,5 +1,5 @@
 
-AMMO_BODYGROUP_COUNT <- 6
+AMMO_BODYGROUP_COUNT <- self.GetWeaponModSetting( "ammo_clip_size" )
 
 if ( IsServer() )
 {

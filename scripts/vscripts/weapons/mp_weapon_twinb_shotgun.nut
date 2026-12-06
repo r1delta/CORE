@@ -1,5 +1,6 @@
 
 
+AMMO_BODYGROUP_COUNT <- self.GetWeaponModSetting( "ammo_clip_size" )
 function OnWeaponPrimaryAttack( attackParams )
 {
 	self.EmitWeaponNpcSound( LOUD_WEAPON_AI_SOUND_RADIUS_MP, 0.2 )
@@ -89,6 +90,5 @@ function OnWeaponStartZoomOut()
 
 function OnWeaponActivate( activateParams )
 {
-	AMMO_BODYGROUP_COUNT <- min( self.GetWeaponModSetting( "ammo_clip_size" ), 2 )
 	HACK_TwinbUpdateViewmodelAmmo()
 }
