@@ -2391,6 +2391,7 @@ function GameRulesThink_Postmatch()
 	if ( level.endingMatch )
 		return
 
+	level.endingMatch = true
 	GameRules_EndMatch()
 }
 
