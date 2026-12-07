@@ -508,6 +508,11 @@ function MeleeThread_TitanRipsPilot( e, actions, action, attacker, target )
 
 				if ( IsAlive( e.target ) )
 					MeleePinkMist( null, e )
+
+				// The Stryder execution can be interrupted by the attacker's death
+				// before the pink_mist event fires. Clear the flag here too, so a
+				// target killed by the interrupt cannot stay invulnerable.
+				target.ClearInvulnerable()
 			}
 
 			if ( IsValid( e.attackerViewBody ) )
@@ -542,6 +547,7 @@ function TitanSyncedMeleeAnimationsPlay( attackerBodySequence, attackerViewBody,
 					target.ClearAnimViewEntity()
 					target.SetPlayerSettings( e.oldPlayerSettings )
 					target.kv.VisibilityFlags = 7 // all can see
+					target.ClearInvulnerable()
 					target.Die( attacker, attacker, { damageSourceId = eDamageSourceId.titan_execution, scriptType = DF_GIB } )
 				}
 			}
@@ -553,6 +559,7 @@ function TitanSyncedMeleeAnimationsPlay( attackerBodySequence, attackerViewBody,
 				target.ClearAnimViewEntity()
 				target.SetPlayerSettings( e.oldPlayerSettings )
 				target.kv.VisibilityFlags = 7 // all can see
+				target.ClearInvulnerable()
 			    target.Die( target, target, { damageSourceId = eDamageSourceId.titan_execution, scriptType = DF_GIB } )
 			}
 		}

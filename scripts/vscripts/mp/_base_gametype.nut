@@ -2646,6 +2646,10 @@ function TryGameModeAnnouncement( player )
 
 function CodeCallback_OnPlayerRespawned( player )
 {
+	// An interrupted titan execution can leave SetInvulnerable() set.
+	// Never let a leaked flag survive a respawn.
+	player.ClearInvulnerable()
+
 	Remote.CallFunction_NonReplay( player, "ServerCallback_YouRespawned" )
 
 	GameTeams.teamSpawnCounts[ player.GetTeam() ]++
