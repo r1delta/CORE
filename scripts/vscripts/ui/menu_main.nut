@@ -826,7 +826,7 @@ function OnOptionsButton_Activate()
 
 function OnFindMatchButton_Activate()
 {
-	AdvanceMenu( GetMenu( "ServerBrowserMenu" ) )
+	AdvanceMenu( GetServerBrowserMenu() )
 }
 
 function ThreadOnCreditsButton_Activate()

@@ -1593,8 +1593,7 @@ function UpdateLobbyTitle()
 
 function BigPlayButton1_Activate( button )
 {
-	local handlerFunc = AdvanceMenuEventHandler( GetMenu( "ServerBrowserMenu" ) )
-	handlerFunc( button )
+	ServerBrowserButton_Activate( button )
 }
 
 function CoopMatchButton_Activate( button )
