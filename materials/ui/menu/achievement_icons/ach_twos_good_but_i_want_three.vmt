@@ -1,0 +1,8 @@
+Basic
+{
+	$basetexture		"ui/menu/achievement_icons/ach_twos_good_but_i_want_three"
+	$translucent		1
+	$vertexcolor		1
+	$vertexalpha		1
+	$ignorez			1
+}

@@ -18,6 +18,7 @@ chMenu.buttonPopOutDist <- null
 chMenu.menuTitle <- null
 chMenu.dailyTimerCounter <- null
 chMenu.challengeDetailsPanel <- null
+chMenu.achievementDetailsPanel <- null
 chMenu.challengeCategoryButtons <- []
 chMenu.trackedChallengeButtons <- []
 chMenu.trackedChallengeBackground <- []
@@ -81,6 +82,11 @@ function InitChallengesMenu()
 	chMenu.challengeDetailsPanel.s.challengeProgressHeader <- chMenu.challengeDetailsPanel.GetChild( "ChallengeProgressHeader" )
 	chMenu.challengeDetailsPanel.s.challengeProgressLabel <- chMenu.challengeDetailsPanel.GetChild( "ChallengeProgress" )
 	chMenu.challengeDetailsPanel.s.challengeRewardPanel <- chMenu.challengeDetailsPanel.GetChild( "ChallengeRewardPanel" )
+
+	// An achievement's details are a panel of their own, laid over these with its own background
+	chMenu.challengeDetailsPanel.s.background <- chMenu.challengeDetailsPanel.GetChild( "Background" )
+	chMenu.achievementDetailsPanel = chMenu.challengeDetailsPanel.GetChild( "AchievementDetails" )
+	Assert( chMenu.achievementDetailsPanel != null )
 
 	chMenu.challengeDetailsPanel.Hide()
 
@@ -172,6 +178,15 @@ function OnOpenViewChallenges()
 	UI_GetAllChallengesProgress()
 	InitTrackedChallenges()
 
+	if ( "goToAchievementsMenu" in uiGlobal )
+	{
+		// Opened from Personal Stats: the achievements are the root, so going back from it closes the menu
+		delete uiGlobal.goToAchievementsMenu
+		chMenu.menuPath = []
+		NavigateToMenu( eChallengeCategory.ACHIEVEMENTS )
+		return
+	}
+
 	// Open Root Menu
 	NavigateToMenu( eChallengeCategory.ROOT )
 
@@ -183,6 +198,20 @@ function OnOpenViewChallenges()
 		NavigateToMenu( eChallengeCategory.REGEN_REQUIREMENTS )
 		delaythread(0.05) UpdateFooterButtons( "ChallengesMenuDetails" )
 	}
+}
+
+function OpenAchievementsMenu(...)
+{
+	if ( !IsFullyConnected() )
+		return
+
+	uiGlobal.goToAchievementsMenu <- true
+	AdvanceMenu( GetMenu( "ChallengesMenu" ) )
+}
+
+function IsAchievementsCategory( category )
+{
+	return category >= eChallengeCategory.ACHIEVEMENTS && category <= eChallengeCategory.ACHIEVEMENTS_UPDATE_8
 }
 
 function InitTrackedChallenges()
@@ -280,6 +309,10 @@ function UpdateCategoryButtons( category )
 											eChallengeCategory.REGEN_REQUIREMENTS,
 										 ] )
 			chMenu.menuPath = []
+			break
+
+		case eChallengeCategory.ACHIEVEMENTS:
+			ShowCategories( level.challengeCategoryNames[ category ].linkedCategories )
 			break
 
 		case eChallengeCategory.DAILY:
@@ -519,6 +552,16 @@ function ShowCategoryOnButton( button, category )
 		button.SetText( "#CHALLENGE_CATEGORY_DAILY_WITH_COUNT", dailyChallenges.len(), PersistenceGetArrayCount( "activeDailyChallenges" ) )
 		//button.SetEnabled( dailyChallenges.len() > 0 )
 	}
+	else if ( IsAchievementsCategory( category ) )
+	{
+		local earned = 0
+		foreach ( challengeRef, table in level.challengeDataByCategory[ category ] )
+		{
+			if ( IsChallengeComplete( challengeRef ) )
+				earned++
+		}
+		button.SetText( "#ACHIEVEMENTS_CATEGORY_WITH_COUNT", challengeCategoryName, earned, level.challengeDataByCategory[ category ].len() )
+	}
 
 	if ( !level.challengeItemForCategory[ category ] )
 		return
@@ -740,6 +783,12 @@ function UpdateChallengeButton( button, challengeRef, tier, isTrackedChallenge =
 	iconElems.append( button.GetChild( "IconFocused" ) )
 	iconElems.append( button.GetChild( "IconSelected" ) )
 
+	// An achievement's icon is square where a challenge's is upright: it takes the height of the slot both ways, and the
+	// text beside it starts that much further right
+	local iconExtraWidth = IsAchievement( challengeRef ) ? iconElems[0].GetBaseHeight() - iconElems[0].GetBaseWidth() : 0
+	foreach ( icon in iconElems )
+		icon.SetWidth( icon.GetBaseWidth() + iconExtraWidth )
+
 	local trackedIconElems = []
 	trackedIconElems.append( button.GetChild( "TrackedIconAlways" ) )
 
@@ -785,23 +834,30 @@ function UpdateChallengeButton( button, challengeRef, tier, isTrackedChallenge =
 	// Update Challenge Name
 	foreach( label in nameLabels )
 	{
+		local pos = label.GetBasePos()
+		label.SetPos( pos[0] + iconExtraWidth, pos[1] )
+
 		if ( isTrackedChallenge )
 		{
 			label.SetColor( 102, 194, 204 )
 			if ( uiGlobal.activeMenu != null )
-				label.SetWidth( GetContentScaleFactor( uiGlobal.activeMenu )[0] * 217 )
+				label.SetWidth( GetContentScaleFactor( uiGlobal.activeMenu )[0] * 217 - iconExtraWidth )
 		}
 		else
 		{
 			label.SetColor( 255, 255, 255 )
 			if ( uiGlobal.activeMenu != null )
-				label.SetWidth( GetContentScaleFactor( uiGlobal.activeMenu )[0] * 234 )
+				label.SetWidth( GetContentScaleFactor( uiGlobal.activeMenu )[0] * 234 - iconExtraWidth )
 		}
 		PutChallengeNameOnLabel( label, challengeRef, tier )
 	}
 
 	foreach ( label in descriptionLabels )
 	{
+		local pos = label.GetBasePos()
+		label.SetPos( pos[0] + iconExtraWidth, pos[1] )
+		label.SetWidth( label.GetBaseWidth() - iconExtraWidth )
+
 		local desc = GetChallengeDescription( challengeRef )
 		local goal = GetGoalForChallengeTier( challengeRef, tier )
 		// Update Challenge Description Display
@@ -877,7 +933,7 @@ function EnableChallengeNavigation( bEnable )
 		RegisterButtonPressedCallback( MOUSE_WHEEL_UP, ChangeChallengeSelectionUp )
 		RegisterButtonPressedCallback( MOUSE_WHEEL_DOWN, ChangeChallengeSelectionDown )
 		RegisterStickMovedCallback( ANALOG_LEFT_Y, ChallengeListNavigateStick )
-		RegisterButtonPressedCallback( BUTTON_Y, UpdateChallengesFilter )
+		RegisterButtonPressedCallback( BUTTON_Y, ChallengeListButtonY )
 		RegisterButtonPressedCallback( BUTTON_X, ToggleTrackChallengeButtonPress )
 		chMenu.buttonsRegistered = true
 	}
@@ -892,7 +948,7 @@ function EnableChallengeNavigation( bEnable )
 		DeregisterButtonPressedCallback( MOUSE_WHEEL_UP, ChangeChallengeSelectionUp )
 		DeregisterButtonPressedCallback( MOUSE_WHEEL_DOWN, ChangeChallengeSelectionDown )
 		DeregisterStickMovedCallback( ANALOG_LEFT_Y, ChallengeListNavigateStick )
-		DeregisterButtonPressedCallback( BUTTON_Y, UpdateChallengesFilter )
+		DeregisterButtonPressedCallback( BUTTON_Y, ChallengeListButtonY )
 		DeregisterButtonPressedCallback( BUTTON_X, ToggleTrackChallengeButtonPress )
 		chMenu.buttonsRegistered = false
 	}
@@ -1017,6 +1073,18 @@ function ChangeChallengeSelectedButton( index, instant = false )
 
 function ShowChallengeDetails( challengeRef, tier )
 {
+	local isAchievement = challengeRef != null && IsAchievement( challengeRef )
+	if ( isAchievement )
+	{
+		chMenu.achievementDetailsPanel.Show()
+		chMenu.challengeDetailsPanel.s.background.Hide()
+	}
+	else
+	{
+		chMenu.achievementDetailsPanel.Hide()
+		chMenu.challengeDetailsPanel.s.background.Show()
+	}
+
 	if ( challengeRef == null )
 	{
 		chMenu.challengeDetailsPanel.s.challengeIcon.Hide()
@@ -1031,6 +1099,13 @@ function ShowChallengeDetails( challengeRef, tier )
 	Assert( challengeRef in level.challengeData )
 
 	UpdateFooterButtons( "ChallengesMenuDetails" )
+
+	if ( isAchievement )
+	{
+		ShowAchievementDetails( challengeRef )
+		return
+	}
+
 	local challengeProgress = GetCurrentChallengeProgress( challengeRef )
 	local challengeDescription = GetChallengeDescription( challengeRef )
 	local challengeGoal = GetGoalForChallengeTier( challengeRef, tier )
@@ -1068,6 +1143,26 @@ function ShowChallengeDetails( challengeRef, tier )
 	// Reward
 	PutChallengeRewardsOnPanel( challengeRef, tier, chMenu.challengeDetailsPanel.s.challengeRewardPanel )
 	chMenu.challengeDetailsPanel.s.challengeRewardPanel.Show()
+}
+
+// The achievement's art, and under it what a challenge's details say: name, description, progress and reward
+function ShowAchievementDetails( achievementRef )
+{
+	local panel = chMenu.achievementDetailsPanel
+
+	panel.GetChild( "Art" ).SetImage( GetAchievementArt( achievementRef ) )
+	PutChallengeNameOnLabel( panel.GetChild( "Name" ), achievementRef, 0 )
+	panel.GetChild( "Description" ).SetText( GetChallengeDescription( achievementRef )[0] )
+
+	local progress = GetCurrentChallengeProgress( achievementRef )
+	local goal = GetGoalForChallengeTier( achievementRef, 0 )
+	local percent = ( GetChallengeProgressFracForTier( achievementRef, 0 ) * 100 ).tointeger()
+	if ( progress % 1 != 0 )
+		progress = format( "%.2f", progress )
+	panel.GetChild( "Progress" ).SetText( "#CHALLENGE_PROGRESS_STRING_NO_PART", progress.tostring(), goal.tostring(), percent.tostring() )
+
+	// The reward is Black Market credits
+	panel.GetChild( "CoinAmount" ).SetText( GetAchievementCoinReward( achievementRef ).tostring() )
 }
 
 function UpdateScrollBarSize()
@@ -1141,7 +1236,7 @@ function AbandonSelectedDailyChallenge(...)
 
 function SkipSelectedChallenge(...)
 {
-	if ( chMenu.currentCategory == eChallengeCategory.DAILY )
+	if ( chMenu.currentCategory == eChallengeCategory.DAILY || IsAchievementsCategory( chMenu.currentCategory ) )
 		return
 
 	if ( Time() < chMenu.lastSkippedChallengeTime + 0.3 )
@@ -1180,7 +1275,10 @@ function Challenges_FooterData( footerData )
 	footerData.gamepad.append( { label = "#B_BUTTON_BACK" } )
 	footerData.pc.append( { label = "#BACK", func = PCBackButton_Activate } )
 
-	if ( chMenu.currentCategory != eChallengeCategory.DAILY )
+	// Achievements have one tier, and are not skipped with a Forged Certification
+	local isAchievements = IsAchievementsCategory( chMenu.currentCategory )
+
+	if ( chMenu.currentCategory != eChallengeCategory.DAILY && !isAchievements )
 	{
 		if ( chMenu.filterOn )
 		{
@@ -1216,8 +1314,24 @@ function Challenges_FooterData( footerData )
 		footerData.pc.append( { label = "#ABANDON_DAILY_CHALLENGE_MOUSE", func = func } )
 	}
 
+	// An earned achievement's art can be the lobby background
+	if ( isAchievements && chMenu.selectedChallengeRef != null )
+	{
+		local func = Bind( ToggleLobbyBackground )
+		if ( chMenu.selectedChallengeRef == GetLobbyBackgroundAchievement() )
+		{
+			footerData.gamepad.append( { label = "#Y_BUTTON_LOBBY_BACKGROUND_CLEAR" } )
+			footerData.pc.append( { label = "#LOBBY_BACKGROUND_CLEAR", func = func } )
+		}
+		else if ( IsChallengeComplete( chMenu.selectedChallengeRef ) )
+		{
+			footerData.gamepad.append( { label = "#Y_BUTTON_LOBBY_BACKGROUND_SET" } )
+			footerData.pc.append( { label = "#LOBBY_BACKGROUND_SET", func = func } )
+		}
+	}
+
 	local challengeSkipsAvailable = GetPersistentVar( "bm.challengeSkips" )
-	if ( chMenu.currentCategory != eChallengeCategory.DAILY && challengeSkipsAvailable > 0 && !IsChallengeComplete( chMenu.selectedChallengeRef ) )
+	if ( chMenu.currentCategory != eChallengeCategory.DAILY && !isAchievements && challengeSkipsAvailable > 0 && !IsChallengeComplete( chMenu.selectedChallengeRef ) )
 	{
 		footerData.gamepad.append( { label = "#SKIP_CHALLENGE_GAMEPAD", s1 = challengeSkipsAvailable } )
 		local func = Bind( SkipSelectedChallenge )
@@ -1359,6 +1473,40 @@ function UpdateChallengesFilter(...)
 	SelectChallenge( ref, tier, true )
 
 	UpdateFooterButtons( "ChallengesMenuDetails" )
+}
+
+// Makes the selected achievement's art the lobby background, which earning the achievement unlocks, or the lobby
+// background the stock one again if it is that already
+function ToggleLobbyBackground(...)
+{
+	if ( !IsFullyConnected() )
+		return
+
+	local ref = chMenu.selectedChallengeRef
+	if ( ref == null || !IsAchievement( ref ) )
+		return
+
+	if ( ref == GetLobbyBackgroundAchievement() )
+		SetLobbyBackgroundAchievement( null )
+	else if ( IsChallengeComplete( ref ) )
+		SetLobbyBackgroundAchievement( ref )
+	else
+		return
+
+	EmitUISound( "EOGSummary.XPBreakdownPopup" )
+
+	SetMenuBackground( GetMenu( "ChallengesMenu" ) )
+	UpdateFooterButtons( "ChallengesMenuDetails" )
+}
+
+// The gamepad's Y: the filter of a challenge list, the lobby background of an achievement list (which has no tiers to
+// filter)
+function ChallengeListButtonY(...)
+{
+	if ( IsAchievementsCategory( chMenu.currentCategory ) )
+		ToggleLobbyBackground()
+	else
+		UpdateChallengesFilter()
 }
 
 //This gets the local script variables that mimic persistence and don't depend on lag.

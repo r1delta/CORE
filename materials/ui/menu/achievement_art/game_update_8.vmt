@@ -1,0 +1,8 @@
+Basic
+{
+	$basetexture		"ui/menu/achievement_art/game_update_8"
+	$translucent		1
+	$vertexcolor		1
+	$vertexalpha		1
+	$ignorez			1
+}

@@ -1,0 +1,8 @@
+Basic
+{
+	$basetexture		"ui/menu/achievement_art/ach_dirt_nap_back_blur"
+	$translucent		1
+	$vertexcolor		1
+	$vertexalpha		1
+	$ignorez			1
+}

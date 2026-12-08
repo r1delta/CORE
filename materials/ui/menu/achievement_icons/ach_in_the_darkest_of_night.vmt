@@ -1,0 +1,8 @@
+Basic
+{
+	$basetexture		"ui/menu/achievement_icons/ach_in_the_darkest_of_night"
+	$translucent		1
+	$vertexcolor		1
+	$vertexalpha		1
+	$ignorez			1
+}

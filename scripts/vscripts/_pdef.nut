@@ -1753,6 +1753,104 @@ function InitPersistence()
     AddPersistenceKey("dailychallenges.progress", "float")
     AddPersistenceKey("dailychallenges.previousProgress", "float")
 
+    // Achievements (_achievements.nut). They are stored like challenges: the progress the server last worked out for the
+    // player, complete once it reaches the achievement's goal.
+    ::achievement <- {
+	    ach_best_in_class = 0,
+	    ach_all_charged_up = 1,
+	    ach_pull = 2,
+	    ach_pull_harder = 3,
+	    ach_all_the_cards = 4,
+	    ach_my_robot_army = 5,
+	    ach_refuge = 6,
+	    ach_i_like_a_challenge = 7,
+	    ach_imc_pilot = 8,
+	    ach_militia_pilot = 9,
+	    ach_my_generation = 10,
+	    ach_imc_elite_pilot = 11,
+	    ach_militia_elite_pilot = 12,
+	    ach_death_from_above = 13,
+	    ach_build_yourself = 14,
+	    ach_customize_your_ride = 15,
+	    ach_halfway_there = 16,
+	    ach_maxed_out = 17,
+	    ach_flag_runner = 18,
+	    ach_i_wore_em_down = 19,
+	    ach_pilot_hunter = 20,
+	    ach_captured_everything = 21,
+	    ach_i_stand_alone = 22,
+	    ach_ive_seen_it_all = 23,
+	    ach_ride_em_cowboy = 24,
+	    ach_like_a_vacation = 25,
+	    ach_look_around = 26,
+	    ach_all_the_hardware = 27,
+	    ach_vortex_volley = 28,
+	    ach_frequent_flyer = 29,
+	    ach_i_killed_them_all = 30,
+	    ach_freerunner = 31,
+	    ach_gen_10 = 32,
+	    ach_superior_in_every_way = 33,
+	    ach_titanfall = 34,
+	    ach_swampland_victor = 35,
+	    ach_swampland_connoisseur = 36,
+	    ach_its_safer_here = 37,
+	    ach_tree_runner = 38,
+	    ach_runoff_victor = 39,
+	    ach_runoff_connoisseur = 40,
+	    ach_side_pipe = 41,
+	    ach_blood_water = 42,
+	    ach_wargames_victor = 43,
+	    ach_wargames_connoisseur = 44,
+	    ach_faded = 45,
+	    ach_super_faded = 46,
+	    ach_haven_victor = 47,
+	    ach_haven_connoisseur = 48,
+	    ach_executioner = 49,
+	    ach_overkill = 50,
+	    ach_export_victor = 51,
+	    ach_export_connoisseur = 52,
+	    ach_its_a_trap = 53,
+	    ach_hidden_export = 54,
+	    ach_digsite_victor = 55,
+	    ach_digsite_connoisseur = 56,
+	    ach_dirt_nap = 57,
+	    ach_gravesite = 58,
+	    ach_backwater_victor = 59,
+	    ach_backwater_connoisseur = 60,
+	    ach_rejected = 61,
+	    ach_predator = 62,
+	    ach_sandtrap_victor = 63,
+	    ach_sandtrap_connoisseur = 64,
+	    ach_cold_desert = 65,
+	    ach_the_bigger_they_are = 66,
+	    ach_zone18_victor = 67,
+	    ach_zone18_connoisseur = 68,
+	    ach_swift_justice = 69,
+	    ach_easy_targets = 70,
+	    ach_high_roller = 71,
+	    ach_big_spender = 72,
+	    ach_ill_take_cash = 73,
+	    ach_the_voices_are_in_my_head = 74,
+	    ach_all_day_every_day = 75,
+	    ach_for_we_are_today = 76,
+	    ach_twos_good_but_i_want_three = 77,
+	    ach_ive_got_a_name_for_that_one = 78,
+	    ach_thats_quite_a_collection = 79,
+	    ach_i_could_get_used_to_this = 80,
+	    ach_stars_shine_brightest = 81,
+	    ach_in_the_darkest_of_night = 82,
+	    ach_hitting_my_stride = 83,
+	    ach_im_on_fire = 84,
+	    ach_going_pro = 85,
+	    ach_stay_gold = 86,
+	    ach_too_legit_to_quit = 87,
+    }
+
+    AddPersistenceEnum("achievement", achievement)
+
+    AddPersistenceArray("achievements", "achievement")
+    AddPersistenceKey("achievements.progress", "float")
+
     AddPersistenceArray("activeDailyChallenges", 9)
     AddPersistenceKey("activeDailyChallenges.ref", "dailychallenge")
     AddPersistenceKey("activeDailyChallenges.day", "int")
@@ -1768,6 +1866,9 @@ function InitPersistence()
     AddPersistenceKey("newRegenChallenges", "bool")
     AddPersistenceKey("dailyChallengeDayIndex", "int")
     AddPersistenceKey("newDailyChallenges", "bool")
+
+    // The achievement whose art the player picked as the lobby background (Personal Stats > Achievements), or ""
+    AddPersistenceKey("lobbyBackground", "string")
 
     AddPersistenceKey("ach_campaignWonAllLevelsIMC", "int")
     AddPersistenceKey("ach_campaignWonAllLevelsMCOR", "int")

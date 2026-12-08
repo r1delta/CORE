@@ -521,7 +521,10 @@ function ZapTargetRecursive( target, zapInfo, beamStartPos, firstTargetBeamEndPo
 		if ( IsValid( zapInfo.player ) && zapInfo.player.IsPlayer() && zapInfo.zappedTargets.len() >= 5 )
 		{
 			if ( PlayerProgressionAllowed( zapInfo.player ) )
+			{
 				zapInfo.player.SetPersistentVar( "ach_multikillArcRifle", true )
+				Achievements_Check( zapInfo.player, "ach_all_charged_up" )
+			}
 			if ( chainNum == 5 )
 				UpdatePlayerStat( zapInfo.player, "misc_stats", "arcCannonMultiKills", 1 )
 		}

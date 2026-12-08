@@ -2477,6 +2477,8 @@ function Module_Bedroom_End()
 
 		// Now that we've heard the money line, remember that we've seen the cinematic ending of the level
 		Remote.CallFunction_NonReplay( level.player, "ServerCallback_SetPlayerHasFinishedTraining" )
+		level.player.SetPersistentVar( "ach_completedTraining", true )
+		Achievements_Check( level.player, "ach_like_a_vacation" )
 
 		wait 1
 	}

@@ -17,6 +17,7 @@ function main()
 //	AddClientCommandCallback( "LeaveMatchSolo", ClientCommand_LeaveMatchSolo ) //
 	AddClientCommandCallback( "ClearNewStatus", ClientCommand_ClearNewStatus ) //
 	AddClientCommandCallback( "SetTrackedChallenge", ClientCommand_SetTrackedChallenge ) //
+	AddClientCommandCallback( "SetLobbyBackground", ClientCommand_SetLobbyBackground )
 	AddClientCommandCallback( "AbandonDailyChallenge", ClientCommand_AbandonDailyChallenge )
 	AddClientCommandCallback( "CompleteChallenge", ClientCommand_CompleteChallenge )
 	AddClientCommandCallback( "PilotLoadoutsMenuClosed", ClientCommand_PilotLoadoutsMenuClosed ) //
@@ -302,6 +303,26 @@ function ClientCommand_SetTrackedChallenge( player, ... )
 	return true
 }
 
+// The achievement whose art is the player's lobby background from now on, which earning it unlocks, or "none" for the
+// stock backgrounds
+function ClientCommand_SetLobbyBackground( player, ... )
+{
+	if ( vargc != 1 )
+		return false
+
+	if ( vargv[0] == "none" )
+	{
+		player.SetPersistentVar( "lobbyBackground", "" )
+		return true
+	}
+
+	if ( !IsAchievement( vargv[0] ) || !IsChallengeComplete( vargv[0], player ) )
+		return false
+
+	player.SetPersistentVar( "lobbyBackground", vargv[0] )
+	return true
+}
+
 function ClientCommand_SetPresetTitanLoadout( player, ... )
 {
 	if ( vargc != 1 )
@@ -369,6 +390,7 @@ function ClientCommand_SetLoadoutProperty( player, ... )
 		SetLoadoutName( player, vargv[0], vargv[1].tointeger(), value )
 
 		player.SetPersistentVar( "cu8achievement.ach_renamedCustomLoadout", true )
+		Achievements_Check( player, "ach_ive_got_a_name_for_that_one" )
 	}
 	else
 	{
@@ -1106,9 +1128,15 @@ function SetLoadoutName( player, loadoutType, loadoutIndex, name )
 
 	// Durango Achievement
 	if ( loadoutType == "pilot" )
+	{
 		player.SetPersistentVar( "ach_createPilotLoadout", true )
+		Achievements_Check( player, "ach_build_yourself" )
+	}
 	else if ( loadoutType == "titan" )
+	{
 		player.SetPersistentVar( "ach_createTitanLoadout", true )
+		Achievements_Check( player, "ach_customize_your_ride" )
+	}
 }
 
 function SetLoadoutProperty( player, loadoutType, loadoutIndex, property, value )
@@ -1181,9 +1209,15 @@ function SetLoadoutProperty( player, loadoutType, loadoutIndex, property, value 
 
 	// Durango Achievement
 	if ( loadoutType == "pilot" )
+	{
 		player.SetPersistentVar( "ach_createPilotLoadout", true )
+		Achievements_Check( player, "ach_build_yourself" )
+	}
 	else if ( loadoutType == "titan" )
+	{
 		player.SetPersistentVar( "ach_createTitanLoadout", true )
+		Achievements_Check( player, "ach_customize_your_ride" )
+	}
 }
 
 function SetPersistentSpawnLoadout( player, loadoutType, isCustom, loadoutIndex )
@@ -1384,6 +1418,10 @@ function ClientCommand_CompleteChallenge( player, ... )
 	local ref = vargv[0]
 
 	Assert( !IsDailyChallenge( ref ) )
+
+	// Achievements are earned, never skipped
+	if ( IsAchievement( ref ) )
+		return true
 
 	// Make sure the server says the player has challenge skips available
 	local challengeSkips = player.GetPersistentVar( "bm.challengeSkips" )

@@ -129,7 +129,7 @@ function Stats_EndRound()
         local winStreak = player.GetPersistentVar( "winStreak" )
         if ( winStreak == null )
             winStreak = 0
-        local highestWinStreak = player.GetPersistentVar( "highestWinStreak" )
+        local highestWinStreak = player.GetPersistentVar( "highestWinStreakEver" )
     
         local j = 0
         for(j = NUM_GAMES_TRACK_WINLOSS_HISTORY - 2; j >= 0; --j)
@@ -278,6 +278,8 @@ function Stats_EndRound()
 
         if( player.GetKillCount() > player.GetDeathCount() * 2 )
             Stats_IncrementStat( player, "game_stats", "times_kd_2_to_1_pvp_by_mode", 1.0 )
+
+        Achievements_OnMatchEnd( player, isWinner )
     }
 }
 
@@ -498,6 +500,12 @@ function UpdateChallengeData(player,category,statName,value,weaponName)
                 {
                     Stats_IncrementStat( player, "misc_stats", "dailyChallengesCompleted", 1 )
                     AddCoins( player, COIN_REWARD_DAILY_CHALLENGE, eCoinRewardType.DAILY_CHALLENGE )
+                    CheckDailyChallengeAchievement( player )
+                    Achievements_Check( player, "ach_for_we_are_today" )
+                }
+                else if ( ref.weaponRef != null )
+                {
+                    Achievements_Check( player, "ach_i_like_a_challenge" )
                 }
                 Stats_IncrementStat( player, "misc_stats", "challengeTiersCompleted", 1 )
                 local tier = GetCurrentChallengeTier( challRef, player )
@@ -521,6 +529,8 @@ function UpdateChallengeData(player,category,statName,value,weaponName)
                             AddPlayerScore( player, "EarnedBurnCard_ChallengeCommon" )
                     }
                     FillBurnCardDeckFromArray( player, deck )
+                    if ( burncards.len() > 0 )
+                        Achievements_OnBurnCardsEarned( player, burncards.len() )
                     shouldPopup = true
                 }
                 printt("challenge completed: " + challRef)
@@ -599,6 +609,7 @@ function Stats_IncrementStat( player, category, statName, value, weaponName = nu
     }
 
     UpdateChallengeData( player, category, statName, value, weaponName )
+    Achievements_OnStatChanged( player, category, statName, weaponName )
 }
 
 function OnPlayerOrNPCKilled( victim, attacker, damageInfo )
@@ -614,6 +625,7 @@ function OnPlayerOrNPCKilled( victim, attacker, damageInfo )
     HandleKillStats( victim, attacker, damageInfo )
 	HandleWeaponKillStats( victim, attacker, damageInfo )
 	HandleTitanStats( victim, attacker, damageInfo )
+	Achievements_OnKill( victim, attacker, damageInfo )
 }
 
 

@@ -1524,6 +1524,7 @@ function InitPlayerStats( player )
 function AddCoins(player,ammount,type) {
 	local currentCount = player.GetPersistentVar("bm.coinCount")
 	player.SetPersistentVar("bm.coinCount", currentCount + ammount)
+	Achievements_OnCoinsEarned( player, ammount )
 }
 
 

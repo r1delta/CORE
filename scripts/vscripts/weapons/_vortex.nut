@@ -494,7 +494,10 @@ function TryVortexAbsorb( vortexSphere, attacker, origin, damageSourceID, weapon
 			if ( IsValid( owner ) && owner.IsPlayer() )
 			{
 				if ( PlayerProgressionAllowed( owner ) )
+				{
 					owner.SetPersistentVar( "ach_vortexVolley", true )
+					Achievements_Check( owner, "ach_vortex_volley" )
+				}
 			}
 		}
 

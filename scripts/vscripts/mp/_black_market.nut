@@ -29,11 +29,13 @@ function ClientCommand_ShopPurchaseRequest(player, ... ) {
         local deck = GetPlayerBurnCardDeck( player )
         deck.append( { cardRef = perishable.cardRef, new = true } )
         FillBurnCardDeckFromArray( player, deck )
+        Achievements_OnBurnCardsEarned( player, 1 )
         local unixTimeNow = Daily_GetCurrentTime()
         player.SetPersistentVar( "bm.blackMarketPerishables[" + index + "].nextRestockDate", unixTimeNow + 86400 )
         player.SetPersistentVar( "bm.blackMarketPerishables[" + index + "].perishableType", null )
 
         Remote.CallFunction_UI(player,"ServerCallback_ShopPurchaseStatus", eShopResponseType.SUCCESS_PERISHABLE)
+        Achievements_OnBlackMarketPurchase( player )
         return true
     }
 
@@ -55,6 +57,7 @@ function ClientCommand_ShopPurchaseRequest(player, ... ) {
                 deck.append( { cardRef = level.indexToBurnCard[card], new = true } )
             }
             FillBurnCardDeckFromArray( player, deck )
+            Achievements_OnBurnCardsEarned( player, cards.len() )
             player.SetPersistentVar( "bm.coinCount", coinCount - coinCost )
 
             // server callback wants the index as a list of params
@@ -141,6 +144,8 @@ function ClientCommand_ShopPurchaseRequest(player, ... ) {
             break
     }
 
+    // Every purchase that failed has returned by now
+    Achievements_OnBlackMarketPurchase( player )
     return true
 }
 

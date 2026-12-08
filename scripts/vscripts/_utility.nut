@@ -5299,6 +5299,10 @@ function CheckEverythingUnlockedAchievement( player )
 	if ( player.GetPersistentVar( "ach_unlockEverything" ) )
 		return
 
+	// Everything is unlocked for a player who turned progression off; that is not having unlocked it
+	if ( DevEverythingUnlocked() || IsPlayerEverythingUnlocked( player ) )
+		return
+
 	foreach( item in allItems )
 	{
 		if ( item.type == itemType.TITAN_DECAL )
@@ -5309,6 +5313,7 @@ function CheckEverythingUnlockedAchievement( player )
 	}
 
 	player.SetPersistentVar( "ach_unlockEverything", true )
+	Achievements_Check( player, "ach_all_the_hardware" )
 }
 
 function GetWeaponModsFromDamageInfo( damageInfo )

@@ -291,6 +291,7 @@ function GiveDiscardReward( player, cardRef )
 
 	local discardLifetimeTotal = player.GetPersistentVar( "cu8achievement.ach_burncardsDiscarded" )
 	player.SetPersistentVar( "cu8achievement.ach_burncardsDiscarded", discardLifetimeTotal + 1 )
+	Achievements_Check( player, "ach_ill_take_cash" )
 }
 
 function BCSetSortType( player, type )

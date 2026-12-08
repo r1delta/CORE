@@ -309,6 +309,10 @@ function GetEOGChallenges( maxNum = -1 )
 
 	foreach( challengeRef, val in allChallenges )
 	{
+		// The summary is of challenges
+		if ( IsAchievement( challengeRef ) )
+			continue
+
 		local startProgress = GetMatchStartChallengeProgress( challengeRef )
 		local finalProgress = GetCurrentChallengeProgress( challengeRef )
 		local startTier = GetChallengeTierForProgress( challengeRef, startProgress )

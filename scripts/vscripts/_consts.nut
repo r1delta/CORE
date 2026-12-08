@@ -2230,8 +2230,20 @@ enum eChallengeCategory
 	REGEN_REQUIREMENTS,
 	DAILY,
 
+	ACHIEVEMENTS,		// Only used by the menu, opened from Personal Stats
+
+	ACHIEVEMENTS_BASE,
+	ACHIEVEMENTS_EXPEDITION,
+	ACHIEVEMENTS_FRONTIERS_EDGE,
+	ACHIEVEMENTS_IMC_RISING,
+	ACHIEVEMENTS_UPDATE_8,
+
 	CATEGORY_COUNT,
 }
+
+// Achievements share the challenge ID space of ServerCallback_UpdateClientChallengeProgress, above the challenge and daily
+// challenge IDs
+const ACHIEVEMENT_ID_OFFSET = 1000
 
 campaignMaps <- {}
 campaignMaps[ "mp_fracture" ] 		<- 0
