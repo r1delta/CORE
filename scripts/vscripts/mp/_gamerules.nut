@@ -59,7 +59,16 @@ function GameRules_PickRandomMap()
 	if ( availableCombos.len() > 0 )
 		combos = availableCombos
 
+	// A Next Gamemode vote held in this match
+	combos = FilterCombosByVotedMode( combos )
+	ServerCommand( "delta_vote_next_mode \"\"" )
+
 	local combo = combos[ RandomInt( 0, combos.len() - 1 ) ]
+
+	// A Next Level vote held in this match
+	combo = GetVotedMapCombo( combos, combo )
+	ServerCommand( "delta_vote_next_map \"\"" )
+
 	if ( IsMultiGamemodePlaylist( playlistName ) )
 	{
 		ServerCommand( "playlist " + playlistName )

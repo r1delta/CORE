@@ -36,8 +36,7 @@ function OnOpenVoteTargetMenu()
 	if ( !optionsArray )
 		return
 
-	file.numMapButtonsOffScreen = optionsArray.len() - MAP_LIST_VISIBLE_ROWS
-	Assert( file.numMapButtonsOffScreen >= 0 )
+	file.numMapButtonsOffScreen = max( optionsArray.len() - MAP_LIST_VISIBLE_ROWS, 0 )
 
 	foreach ( button in buttons )
 	{
@@ -79,13 +78,7 @@ function GetVoteOptionsArray()
 			break
 
 		case eVoteType.nextMode:
-			local modesArray = []
-			modesArray.resize( getconsttable().ePrivateMatchModes.len() )
-			foreach ( k, v in getconsttable().ePrivateMatchModes )
-			{
-				modesArray[v] = k
-			}
-			optionsArray = modesArray //GetPlaylistUniqueModes( playlist )
+			optionsArray = GetNextModeVoteOptions()
 			break
 	}
 
