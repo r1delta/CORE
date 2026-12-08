@@ -34,9 +34,6 @@ function main()
 	Globalize( PlayerQualifiedForRanked )
 	Globalize( PlayerAcceptedRankInvite )
 	Globalize( GetRankImage )
-	Globalize( GetPlayerTimeTillNextGemDecay )
-	Globalize( GetRankedDecayRate )
-	Globalize( GetPlayerGemDecayTime )
 	Globalize( GetRankedSeason )
 	Globalize( GetCurrentSeasonStartTime )
 	Globalize( GetCurrentSeasonEndTime )
@@ -341,13 +338,23 @@ function CreateContributionMappingForGamemode( gamemode )
 			}
 
 		case LAST_TITAN_STANDING:
-			return {
+			local table = {
 				mapping =
 				[
 					eRankedContributionType.DAMAGED_TITAN 		// scored automatically by _ranked
-					eRankedContributionType.LTS_PILOT_KILL		// scored manually in _ranked_gamemodes
+					eRankedContributionType.LTS_PILOT_KILL		// from xpTypes mapping
 				]
+
+				xpTypes = {}
 			}
+
+			if ( !IsLobby() )
+			{
+				// Leagues_OnScoreEvent adds ranked points for these events
+				table.xpTypes[ XP_TYPE.PILOT_KILL ] 	<- eRankedContributionType.LTS_PILOT_KILL
+			}
+
+			return table
 
 		case TEAM_DEATHMATCH:
 		case PILOT_SKIRMISH:
@@ -731,76 +738,27 @@ function PlayerAcceptedRankInvite( player = null )
 	return false
 }
 
+// Ranked Play is open to a player from level 32 or the second generation on. A player who turned progression off
+// ("Progression: Disabled") has everything unlocked, Ranked Play included.
 function PlayerQualifiedForRanked( player = null )
 {
-	// return true
-
 	if ( IsUI() )
 	{
-		// gen 10 players get one invite
-		if ( GetGen() >= MAX_GEN )
-			return true
-
-		if ( GetRankInviteMode() == "none" )
-			return GetGen() > 0 || GetLevel() >= 32
-
 		if ( !IsFullyConnected() )
 			return false
 
-		if ( GetPersistentVar( "ranked.joinedRankedPlay" ) )
-			return true
-		return GetPersistentVar( "ranked.mySponsorName" ) != ""
+		return IsPlayerEverythingUnlocked() || GetGen() > 0 || GetLevel() >= 32
 	}
 
-	// gen 10 players get one invite
-	if ( player.GetGen() >= MAX_GEN )
-		return true
-
-	if ( GetRankInviteMode() == "none" )
-		return player.GetGen() > 0 || GetLevel( player ) >= 32
-
-	if ( player.GetPersistentVar( "ranked.joinedRankedPlay" ) )
-		return true
-	return player.GetPersistentVar( "ranked.mySponsorName" ) != ""
+	return IsPlayerEverythingUnlocked( player ) || player.GetGen() > 0 || GetLevel( player ) >= 32
 }
 
-function GetPlayerTimeTillNextGemDecay( player = null, currentTime = null )
-{
-	local nextGemDecayTime = GetPlayerGemDecayTime( player )
-	if ( currentTime == null )
-		currentTime = Daily_GetCurrentTime()
-	return nextGemDecayTime - currentTime
-}
-
-function GetRankedDecayRate()
-{
-	// amount of time before gem decays
-	return GetCurrentPlaylistVarFloat( "ranked_decay_days", 1.0 ) * SECONDS_PER_DAY
-}
-
-function GetPlayerGemDecayTime( player = null )
-{
-	// amount of time until this player gets gem decay
-	if ( IsUI() && !IsFullyConnected() )
-		return 0
-
-	local savedTime = IsUI() ? GetPersistentVar( "ranked.nextGemDecayTime" ) : player.GetPersistentVar( "ranked.nextGemDecayTime" )
-	local currentTime = Daily_GetCurrentTime()
-	if ( savedTime == 0 )
-		savedTime = currentTime + (GetRankedDecayRate())
-	return savedTime
-}
-
+// Seasons are calendar quarters: January to March, April to June, July to September, October to December
 function GetRankedSeason( unixTime = null )
 {
 	local timeParts = GetUnixTimeParts( unixTime )
-	local yearsElapsed = timeParts["year"] - 1970
-	local monthsElapsed = ( yearsElapsed * 12 ) + timeParts["month"] - RANKED_SEASON_OFFSET
-	local numDaysPerSeason = ( 28 / RANKED_SEASONS_PER_MONTH ).tointeger()
-	local numSeasonsElapsedThisMonth = min( timeParts["day"] / numDaysPerSeason, RANKED_SEASONS_PER_MONTH - 1 )
-	local seasonsElapsed = (monthsElapsed * RANKED_SEASONS_PER_MONTH) + numSeasonsElapsedThisMonth
-
-	return seasonsElapsed
+	local monthsElapsed = ( timeParts["year"] - 1970 ) * 12 + timeParts["month"] - 1
+	return ( monthsElapsed / RANKED_MONTHS_PER_SEASON ).tointeger() - RANKED_SEASON_OFFSET
 }
 
 function GetCurrentSeasonEndTime()
@@ -1233,9 +1191,14 @@ function GetGoalIndexFromScore( score )
 Globalize( GetGoalIndexFromScore )
 
 
+// Whether the playlist and game mode support Ranked Play. The server also needs to be one that counts it
+// (Ranked_GetServerIneligibleReason), which the UI learns from level.ui.rankedPlayAvailable.
 function MatchSupportsRankedPlay( player = null )
 {
 	if( IsPrivateMatch() && !IsDelta() )
+		return false
+
+	if ( IsUI() && !level.ui.rankedPlayAvailable )
 		return false
 
 	if ( !PlaylistSupportsRankedPlay() )
@@ -1271,13 +1234,12 @@ function GetRankInviteMode()
 	return var
 }
 
+// Missing the first battlemark goal damages the last battlemark before it loses one, unless the playlist turns
+// "ranked_lose_gem" on
 function RankedAlwaysLoseGem()
 {
 	if ( IsUI() && !IsFullyConnected() )
-		return true
+		return false
 
-	local var = GetCurrentPlaylistVar( "ranked_lose_gem" )
-	if ( var == "" )
-		var = "on"
-	return var == "on"
+	return GetCurrentPlaylistVar( "ranked_lose_gem" ) == "on"
 }

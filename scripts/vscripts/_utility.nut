@@ -5597,13 +5597,6 @@ function SaveDatePlayed( player )
 	Assert( IsPlayer( player ) )
 
 	player.SetPersistentVar( "lastTimePlayed", Daily_GetCurrentTime() )
-	if ( PlayerPlayingRanked( player ) )
-		UpdateGemDecayTime( player )
-}
-
-function UpdateGemDecayTime( player )
-{
-	player.SetPersistentVar( "ranked.nextGemDecayTime", Daily_GetCurrentTime() + GetRankedDecayRate() )
 }
 
 function SaveDateLoggedIn( player )

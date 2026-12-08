@@ -56,8 +56,11 @@ function main()
 	// "Played every game mode on <map>" means these, like GetAllModesAndMapsCompleteData
 	file.connoisseurModes <- [ "tdm", "cp", "at", "ctf", "lts" ]
 
+	file.cheatsUsed <- false	// sv_cheats was on at some point of this map
+
 	if ( IsServer() )
 	{
+		Globalize( AchievementsEarnable )
 		Globalize( Achievements_InitPlayer )
 		Globalize( Achievements_Update )
 		Globalize( Achievements_Check )
@@ -533,6 +536,32 @@ function UpdateAchievementProgress( player, ref, showPopup )
 // Earning (server)
 //---------------------------------------------------------
 
+// Achievements, and Ranked Play (mp/_ranked.nut), count on a server without cheats only: once sv_cheats is on, nothing
+// counts for the rest of the map.
+function AchievementsEarnable()
+{
+	if ( !file.cheatsUsed && GetConVarBool( "sv_cheats" ) )
+	{
+		file.cheatsUsed = true
+		printt( "sv_cheats is on: achievements and Ranked Play do not count on this map" )
+	}
+
+	return !file.cheatsUsed
+}
+
+function EntitiesDidLoad()
+{
+	if ( IsServer() )
+		thread WatchCheats()
+}
+
+// sv_cheats can be turned on and off again between two achievements
+function WatchCheats()
+{
+	while ( AchievementsEarnable() )
+		wait 1.0
+}
+
 function GiveAchievementReward( player, ref )
 {
 	local coins = GetAchievementCoinReward( ref )
@@ -570,6 +599,9 @@ function Achievements_Check( player, ref )
 	if ( !IsValid( player ) || !player.IsPlayer() || player.IsBot() )
 		return
 
+	if ( !AchievementsEarnable() )
+		return
+
 	if ( !UpdateAchievementProgress( player, ref, true ) )
 		return
 
@@ -582,6 +614,9 @@ function Achievements_Check( player, ref )
 function Achievements_Update( player, onConnect = false )
 {
 	if ( !IsValid( player ) || !player.IsPlayer() || player.IsBot() )
+		return
+
+	if ( !AchievementsEarnable() )
 		return
 
 	// Counters that are worked out from other data
@@ -652,7 +687,8 @@ function Achievements_OnStatChanged( player, category, alias, weapon )
 
 function AddToAchievementVar( player, key, amount )
 {
-	player.SetPersistentVar( key, GetAchievementVar( player, key ) + amount )
+	if ( AchievementsEarnable() )
+		player.SetPersistentVar( key, GetAchievementVar( player, key ) + amount )
 }
 
 function Achievements_OnCoinsEarned( player, coins )
@@ -716,15 +752,12 @@ function Achievements_OnMatchEnd( player, isWinner )
 	if ( mapName in file.mapVarPrefix )
 	{
 		local prefix = file.mapVarPrefix[ mapName ]
-		if ( isWinner )
+		if ( isWinner && AchievementsEarnable() )
 			player.SetPersistentVar( prefix + "Won", true )
 
 		// The Titan insignias for playing every mode on the map read this one
 		player.SetPersistentVar( prefix + "AllModes", GetModesPlayedOnMap( player, mapName, file.connoisseurModes ) )
 	}
-
-	if ( PlayerPlayingRanked( player ) )
-		AddToAchievementVar( player, "cu8achievement.ach_rankedGamesPlayed", 1 )
 
 	Achievements_Update( player )
 }

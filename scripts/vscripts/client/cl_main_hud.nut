@@ -43,6 +43,7 @@ function main()
 
 	Globalize( MainHud_AddPlayer )
 	Globalize( MainHud_AddClient )
+	Globalize( ServerCallback_RankedPlayEnabled )
 	Globalize( HideFriendlyIndicatorAndCrosshairNames )
 	Globalize( ShowFriendlyIndicatorAndCrosshairNames )
 	Globalize( Create_PilotHud )
@@ -4284,6 +4285,35 @@ function ClientHudInit( player )
 		callbackInfo.func.acall( [callbackInfo.scope, mainVGUI, player] )
 
 	UpdateClientHudVisibility( player )
+}
+
+// The server turned the Rank Chip on for the local player (mp/_ranked.nut). A HUD made before that has no ranked
+// panel yet; one made after it has it already.
+function ServerCallback_RankedPlayEnabled()
+{
+	local player = GetLocalClientPlayer()
+	if ( !IsValid( player ) || !PlayerPlayingRanked( player ) || player.cv == null || !( "clientHud" in player.cv ) )
+		return
+
+	local mainVGUI = player.cv.clientHud.s.mainVGUI
+	if ( ( "scoreboardProgressBars" in mainVGUI.s ) && !( "name" in mainVGUI.s.scoreboardProgressBars ) )
+	{
+		local rankedHud = HudElement( "RankedHud", player.cv.clientHud )
+		InitRankedPanel( mainVGUI.s.scoreboardProgressBars, HudElementGroup( "scoreboardProgress" ), rankedHud )
+		UpdateClientHudVisibility( player )
+	}
+
+	local cockpit = player.GetCockpit()
+	if ( !IsValid( cockpit ) || IsWatchingKillReplay() )
+		return
+
+	local cockpitVGUI = cockpit.GetMainVGUI()
+	if ( !cockpitVGUI || !( "scoreboardProgressBars" in cockpitVGUI.s ) || ( "name" in cockpitVGUI.s.scoreboardProgressBars ) )
+		return
+
+	local scoreGroup = HudElementGroup( "scoreboardProgress" )
+	local rankedPanel = scoreGroup.CreateElement( "RankedHud", cockpitVGUI.s.panel )
+	InitRankedPanel( cockpitVGUI.s.scoreboardProgressBars, scoreGroup, rankedPanel, cockpit )
 }
 
 function CinematicEventFlagChanged( player )

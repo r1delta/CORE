@@ -218,7 +218,6 @@ function CodeCallback_OnClientConnectionCompleted( player )
 	InitPlayerChallenges( player )
 	InitBurnCards( player )
 	UpdatePlayerDecalUnlocks( player, false )
-	Ranked_PlayerConnected( player )
 	ValidateCustomLoadouts( player )
 	SaveDateLoggedIn( player )
 

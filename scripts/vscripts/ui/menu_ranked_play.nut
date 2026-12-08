@@ -21,6 +21,9 @@ function main()
 
 	RegisterSignal( "OnCloseRankedPlayMenu" )
 	RegisterSignal( "StopTips" )
+
+	// The server says whether it counts Ranked Play a moment after the lobby opened
+	RegisterUIVarChangeCallback( "rankedPlayAvailable", UpdateLobbyRankedButton )
 }
 
 function SCB_UpdateRankedPlayMenu()
@@ -122,29 +125,10 @@ function SetupRankInfo()
 	}
 
 
-	// Decay Timer
-	local decayHeader = menu.GetChild( "GemDecayHeader" )
-	local decayTimeLabel = menu.GetChild( "GemDecayTimeCounterLabel" )
-	local secondsTillNextDecay = GetPlayerTimeTillNextGemDecay()
+	// Battlemarks do not decay
+	menu.GetChild( "GemDecayHeader" ).Hide()
+	menu.GetChild( "GemDecayTimeCounterLabel" ).Hide()
 	local secondsTillSeasonEnd = GetCurrentSeasonEndTime() - Daily_GetCurrentTime()
-	// Don't show decay info if the decay time is longer than season reset or player has no battlemarks to lose
-	if ( GetPlayerTotalCompletedGems() == 0 )
-	{
-		decayTimeLabel.SetText( "#RANKED_NO_GEMS_DECAY_TIME" )
-	}
-	else if ( secondsTillNextDecay > secondsTillSeasonEnd )
-	{
-		decayTimeLabel.SetText( "#RANKED_DECAY_TIME_TOO_LONG" )
-	}
-	else
-	{
-		decayTimeLabel.SetColor( 200, 200, 200 )
-		decayTimeLabel.SetAutoTextWithAlternates( "#HUDAUTOTEXT_RANKED_DAYS_HOURS", "#HUDAUTOTEXT_RANKED_HOURS_MINUTES", "#HUDAUTOTEXT_RANKED_MINUTES_SECONDS", HATT_UI_COUNTDOWN_DAYS_HOURS_MINUTES_SECONDS, Time() + secondsTillNextDecay )
-		if ( secondsTillNextDecay <= SECONDS_PER_HOUR )
-			decayTimeLabel.SetColor( 255, 0, 0 )
-		else if ( secondsTillNextDecay <= SECONDS_PER_DAY  )
-			decayTimeLabel.SetColor( 215, 121, 48 )
-	}
 
 	// Current Season
 	local seasonLabel = menu.GetChild( "CurrentSeason" )
@@ -598,11 +582,10 @@ function RankedTips()
 	else
 		tips.append( "#RANKED_TIP_4" )
 
-	tips.append( "#RANKED_TIP_5" )
 	tips.append( "#RANKED_TIP_6" )
 	tips.append( "#RANKED_TIP_7" )
 	tips.append( "#RANKED_TIP_8" )
-	tips.append( "#RANKED_TIP_9" )
+	tips.append( "#RANKED_TIP_SEASON_LENGTH" )
 	tips.append( "#RANKED_TIP_10" )
 
 	if ( IsQualifiedToSponsor() )

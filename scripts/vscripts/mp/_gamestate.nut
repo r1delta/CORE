@@ -637,7 +637,7 @@ function PopulateScoreboardData()
         // Match type info
         player.SetPersistentVar("savedScoreboardData.privateMatch", IsPrivateMatch())
         player.SetPersistentVar("savedScoreboardData.campaign", GetCinematicMode()) // campaign mode check
-        player.SetPersistentVar("savedScoreboardData.ranked", false)
+        player.SetPersistentVar("savedScoreboardData.ranked", Ranked_PlayedMatch( player ))
         player.SetPersistentVar("savedScoreboardData.hadMatchLossProtection", player.s.hasMatchLossProtection)
 
         if ( IsFFABased() )
@@ -669,9 +669,9 @@ function PopulateScoreboardData()
                     player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_titanKills", UpdateTitanKills(p))
                     player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_npcKills", UpdateNPCKills(p))
                     player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_assists", UpdateAssists(p))
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].playingRanked", p.IsPlayingRanked())
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].rank", 0)
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].matchPerformance", 0)
+                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].playingRanked", PlayerPlayingRanked( p ))
+                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].rank", Ranked_GetScoreboardRank( p ))
+                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].matchPerformance", Ranked_GetMatchPerformance( p ))
                 }
                 if ( i < numMCOR )
                 {
@@ -687,9 +687,9 @@ function PopulateScoreboardData()
                     player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_titanKills", UpdateTitanKills(q))
                     player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_npcKills", UpdateNPCKills(q))
                     player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_assists", UpdateAssists(q))
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].playingRanked", q.IsPlayingRanked())
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].rank", 0)
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].matchPerformance", 0)
+                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].playingRanked", PlayerPlayingRanked( q ))
+                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].rank", Ranked_GetScoreboardRank( q ))
+                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].matchPerformance", Ranked_GetMatchPerformance( q ))
                 }
             }
         }
@@ -717,9 +717,9 @@ function PopulateScoreboardData()
                 player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_titanKills", UpdateTitanKills(imcPlayer))
                 player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_npcKills", UpdateNPCKills(imcPlayer))
                 player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_assists", UpdateAssists(imcPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].playingRanked", imcPlayer.IsPlayingRanked())
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].rank", 0)
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].matchPerformance", 0)
+                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].playingRanked", PlayerPlayingRanked( imcPlayer ))
+                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].rank", Ranked_GetScoreboardRank( imcPlayer ))
+                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].matchPerformance", Ranked_GetMatchPerformance( imcPlayer ))
             }
             for (local i = 0; i < min(mcorPlayers.len(), rowsPerTeam); i++)
             {
@@ -735,9 +735,9 @@ function PopulateScoreboardData()
                 player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_titanKills", UpdateTitanKills(mcorPlayer))
                 player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_npcKills", UpdateNPCKills(mcorPlayer))
                 player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_assists", UpdateAssists(mcorPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].playingRanked", mcorPlayer.IsPlayingRanked())
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].rank", 0)
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].matchPerformance", 0)
+                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].playingRanked", PlayerPlayingRanked( mcorPlayer ))
+                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].rank", Ranked_GetScoreboardRank( mcorPlayer ))
+                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].matchPerformance", Ranked_GetMatchPerformance( mcorPlayer ))
             }
         }
     }
@@ -745,6 +745,7 @@ function PopulateScoreboardData()
 Globalize(PopulateScoreboardData)
 function GameStateEnter_Postmatch()
 {
+    Ranked_FinishMatch()
     PopulateScoreboardData()
 	//Functions are set in CoopTD_Postmatch to control timing.
 	if ( GAMETYPE == COOPERATIVE || GAMETYPE == DEVTEST)
@@ -2860,24 +2861,6 @@ function AnnounceWinner( winningTeam, winningPlayer )
 	{
 		local losingTeam = GetOtherTeam( winningTeam )
 
-		local teamPlayers = {}
-		teamPlayers[winningTeam] <- []
-		teamPlayers[losingTeam] <- []
-
-		local compareFunc = GetScoreboardCompareFunc()
-		teamPlayers[winningTeam] = GetSortedPlayers( compareFunc, winningTeam )
-		teamPlayers[losingTeam] = GetSortedPlayers( compareFunc, losingTeam )
-
-		foreach ( rank, player in teamPlayers[winningTeam] )
-		{
-			player.SetRank( rank+1 );
-		}
-
-		foreach ( rank, player in teamPlayers[losingTeam] )
-		{
-			player.SetRank( rank+1 );
-		}
-
 		GameRules.MarkGameStateWinnerDetermined(winningTeam)
 
 		if ( GetGameWonAnnouncement() == null ) //If a custom announcement is set already, use that
@@ -2908,15 +2891,7 @@ function AnnounceWinner( winningTeam, winningPlayer )
 		{
 			// one team won and every other team lost
 			foreach ( team in GetMultiTeams() )
-			{
-				if ( team != winningTeam )
-				{
-					foreach ( rank, player in GetSortedPlayers( compareFunc, team ) )
-						player.SetRank( rank+1 );
-				}
-
 				PlayConversationToTeam( team == winningTeam ? GetGameWonAnnouncement() : GetGameLostAnnouncement(), team )
-			}
 		}
 		else
 		{

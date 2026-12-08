@@ -963,10 +963,7 @@ function UpdateBurnCardDeckStatus( textLabel, time = 2.0 )
 
 function RankedPlayAvailable()
 {
-	if ( IsPrivateMatch() && !IsDelta() )
-		return false
-
-	return PlaylistSupportsRankedPlay() && GameModeSupportsRankedPlay()
+	return MatchSupportsRankedPlay()
 }
 
 function PulsateElem( menu, element, startAlpha = 255, endAlpha = 50, rate = 1.0 )

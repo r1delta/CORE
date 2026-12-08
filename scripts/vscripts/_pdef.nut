@@ -1153,11 +1153,15 @@ function InitPersistence()
 	    quit_early = 3
     }
 
+    AddPersistenceEnum("eMatchValid", eMatchValid)
+
     AddPersistenceArray("ranked.gems", 135)
     AddPersistenceKey("ranked.gems.gemScore", "float")
     AddPersistenceKey("ranked.gems.gemState", "eGemState")
     AddPersistenceKey("ranked.previousGemCount", "int")
     AddPersistenceArray("ranked.previousGems", 6)
+    AddPersistenceKey("ranked.previousGems.gemScore", "float")
+    AddPersistenceKey("ranked.previousGems.gemState", "eGemState")
     AddPersistenceKey("ranked.currentRank", "int")
     AddPersistenceKey("ranked.isPlayingRanked", "bool")
     AddPersistenceArray("ranked.sponsorHash", 15)
