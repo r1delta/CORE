@@ -8,6 +8,8 @@ RegisterSignal( "GibberPistolThinkEnd" )
 RegisterSignal( "HitSky" )
 RegisterSignal( "GrenadeStick" )
 
+AMMO_BODYGROUP_COUNT <- min( self.GetWeaponModSetting( "ammo_clip_size" ), 6 )
+
 function MGLPrecache()
 {
 	if ( WeaponIsPrecached( self ) )
@@ -23,7 +25,6 @@ MGLPrecache()
 
 function OnWeaponActivate( activateParams )
 {
-	AMMO_BODYGROUP_COUNT <- min( self.GetWeaponModSetting( "ammo_clip_size" ), 6 )
 	UpdateViewmodelAmmo()
 }
 
