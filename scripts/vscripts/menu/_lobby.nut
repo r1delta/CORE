@@ -878,6 +878,9 @@ function MatchmakingServerLobbyLogic()
 
     NoteLobbyState( 0, "" )
     ReselectNextMapIfDLCUnavailable()
+    // the combo has the voted map and mode, see Lobby_PickNextMapModeCombo
+    ServerCommand( "delta_vote_next_map \"\"" )
+    ServerCommand( "delta_vote_next_mode \"\"" )
     GameRules_ChangeMap( file.nextMapModeCombo.mapName, file.nextMapModeCombo.modeName )
 }
 
@@ -1309,6 +1312,9 @@ function LocalServerLobbyLogic()
 	if ( GetCurrentPlaylistVarInt( "local_autostart", 1 ) )
 	{
 		ReselectNextMapIfDLCUnavailable()
+		// the combo has the voted map and mode, see Lobby_PickNextMapModeCombo
+		ServerCommand( "delta_vote_next_map \"\"" )
+		ServerCommand( "delta_vote_next_mode \"\"" )
 		GameRules_ChangeMap( file.nextMapModeCombo.mapName, file.nextMapModeCombo.modeName )
 	}
 }
@@ -1407,6 +1413,10 @@ function Lobby_PickNextMapModeCombo( allowedMaps = null )
 
 	local availableCombos = DLCFilterCombos( allCombos )
 	Assert( availableCombos.len() != 0, "No maps available after DLC filter!" )
+
+	// A Next Gamemode vote from the last match: only that mode's maps. The vote stays until the match launches, so a
+	// pick made again (a player without the map's DLC joined) keeps the mode.
+	availableCombos = FilterCombosByVotedMode( availableCombos )
 
 	local availableMaps = DLCFilterMaps( GetPlaylistUniqueMaps( playlist ) )
 	local availableModes = GetPlaylistUniqueModes( playlist )
@@ -1508,21 +1518,9 @@ function Lobby_PickNextMapModeCombo( allowedMaps = null )
 
 	local nextCombo = Random( selectionPool )
 
-	/*
-	if ( GetNextVotedMode() != GameRules.GetGameMode() )
-	{
-		nextCombo.modeName = GetNextVotedMode()
-		ServerCommand( "delta_vote_next_mode \"\"" )
-	}
-	*/
-
-	local votedMap = GetNextVotedMap()
-	if ( votedMap != GetMapName() && ServerHasDLCMapGroupEnabled( GetDLCMapGroupForMap( votedMap ) ) )
-	{
-		nextCombo.mapName = votedMap
-		nextCombo.score = 10000
-		ServerCommand( "delta_vote_next_map \"\"" )
-	}
+	// A Next Level vote from the last match. Like the mode vote it stays until the match launches, so a pick made again
+	// keeps the map.
+	nextCombo = GetVotedMapCombo( availableCombos, nextCombo )
 
 	printt( "==============================================" )
 	printt( "Next Game Map/Mode" )
@@ -1558,11 +1556,10 @@ function SelectNextMap()
 
 	printt( "Selecting next map" )
 	if ( GetCinematicMode() )
-		file.nextMapModeCombo = GetNextComboInOrder()
+		SetNextMapModeCombo( GetNextComboInOrder() )
 	else
-		file.nextMapModeCombo = Lobby_PickNextMapModeCombo()
+		SetNextMapModeCombo( Lobby_PickNextMapModeCombo() )
 
-	level.ui.nextMapModeComboIndex = file.nextMapModeCombo.index
 	printt( "SelectNextMap(), level.ui.nextMapModeComboIndex =", level.ui.nextMapModeComboIndex )
 	printt( "Next map: " + file.nextMapModeCombo.mapName )
 }
@@ -1573,6 +1570,7 @@ function ClearNextMap()
 	file.nextMapModeCombo.mapName = null
 	file.nextMapModeCombo.modeName = null
 
+	level.ui.nextMapOverride = null
 	level.ui.nextMapModeComboIndex = file.nextMapModeCombo.index
 	printt( "ClearNextMap(), level.ui.nextMapModeComboIndex =", level.ui.nextMapModeComboIndex )
 	printt( "Next map cleared" )
@@ -1616,9 +1614,22 @@ function ReselectNextMapIfDLCUnavailable()
 		return
 	}
 
-	file.nextMapModeCombo = nextCombo
-	level.ui.nextMapModeComboIndex = file.nextMapModeCombo.index
+	SetNextMapModeCombo( nextCombo )
 	printt( "Next map: " + file.nextMapModeCombo.mapName )
+}
+
+// Makes combo the lobby's next match and tells the UI. A combo whose map is not the one its playlist index names (see
+// GetVotedMapCombo) also sends the map itself.
+function SetNextMapModeCombo( combo )
+{
+	file.nextMapModeCombo = combo
+
+	local override = null
+	if ( combo.mapName != GetCurrentPlaylistMapByIndex( combo.index ) )
+		override = getconsttable().ePrivateMatchMaps[ combo.mapName ]
+
+	level.ui.nextMapOverride = override
+	level.ui.nextMapModeComboIndex = combo.index
 }
 
 function PlayCampaignLobbyScene( player )

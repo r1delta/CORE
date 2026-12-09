@@ -742,8 +742,13 @@ function GetDirectConnectCommand( str )
     return "delta_connect "
 }
 
+// The tile browser (menu_serverbrowser_tiles.nut) has its own Connect handlers on these dialogs, so each one only acts
+// while its browser is the one open.
 function OnDirectConnectDialogButtonConnect_Activate( button )
 {
+    if ( uiGlobal.activeMenu != GetMenu( "ServerBrowserMenu" ) )
+        return
+
     local str = button.GetParent().GetChild( "LblConnectTo" ).GetTextEntryUTF8Text()
 
 	if(str == "")
@@ -767,7 +772,7 @@ function OnDirectConnectDialogButtonCancel_Activate( button )
 
 function OnEnterPasswordDialogButtonConnect_Activate( button )
 {
-     if ( uiGlobal.activeDialog == null )
+    if ( uiGlobal.activeDialog == null || uiGlobal.activeMenu != GetMenu( "ServerBrowserMenu" ) )
         return
 
     local str = uiGlobal.lblEnterPswd.GetTextEntryUTF8Text()

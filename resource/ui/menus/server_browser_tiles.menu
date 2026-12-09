@@ -1,0 +1,1082 @@
+resource/ui/menus/server_browser_tiles.menu
+{
+	ServerBrowserTilesMenu
+	{
+		ControlName				Frame
+		xpos					0
+		ypos					0
+		zpos					3
+		wide					f0
+		tall					f0
+		autoResize				0
+		pinCorner				0
+		visible					1
+		enabled					1
+		PaintBackgroundType		0
+		infocus_bgcolor_override	"0 0 0 0"
+		outoffocus_bgcolor_override	"0 0 0 0"
+
+		MenuCommon
+		{
+			ControlName				CNestedPanel
+			xpos					0
+			ypos					0
+			wide					f0
+			tall					f0
+			visible					1
+			controlSettingsFile		"resource/ui/menus/panels/menu_common.res"
+		}
+
+		ImgTopBar
+		{
+			ControlName				ImagePanel
+			InheritProperties		MenuTopBar
+		}
+
+		MenuTitle
+		{
+			ControlName				Label
+			InheritProperties		MenuTitle
+			labelText				"#SERVER_BROWSER"
+		}
+
+		ImgTitanfallLogoSmall
+		{
+			ControlName				ImagePanel
+			InheritProperties		TitanfallLogoSmall
+		}
+
+		ImgBottomBar
+		{
+			ControlName				ImagePanel
+			InheritProperties		MenuBottomBar
+		}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Server tile grid. 3 columns x 3 rows, same geometry as the map selector (map_select.menu); the script fills the tiles
+// from a window over the filtered server list. Anchored to screen centre ("c"). Virtual screen is 854x480.
+// A tile is a MapButton: MapImage is the server's map, MapName (on the MapNameBG bar) is the server name.
+// The player count and the game mode are labels laid over the bottom of the tile.
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		ServerGridBackground
+		{
+			ControlName				ImagePanel
+			xpos					c-373
+			ypos					92
+			wide					492
+			tall					288
+			visible					1
+			scaleImage				1
+			image					"../ui/menu/campaign_menu/map_image_back"
+		}
+
+		ServerButton0
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				0
+			xpos					c-368
+			ypos					98
+			tabPosition				1
+			navDown                 ServerButton3
+			navRight                ServerButton1
+			labelText				""
+		}
+
+		ServerButton1
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				1
+			xpos					c-206
+			ypos					98
+			tabPosition				0
+			navDown                 ServerButton4
+			navLeft                 ServerButton0
+			navRight                ServerButton2
+			labelText				""
+		}
+
+		ServerButton2
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				2
+			xpos					c-44
+			ypos					98
+			tabPosition				0
+			navDown                 ServerButton5
+			navLeft                 ServerButton1
+			labelText				""
+		}
+
+		ServerButton3
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				3
+			xpos					c-368
+			ypos					191
+			tabPosition				0
+			navUp                   ServerButton0
+			navDown                 ServerButton6
+			navRight                ServerButton4
+			labelText				""
+		}
+
+		ServerButton4
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				4
+			xpos					c-206
+			ypos					191
+			tabPosition				0
+			navUp                   ServerButton1
+			navDown                 ServerButton7
+			navLeft                 ServerButton3
+			navRight                ServerButton5
+			labelText				""
+		}
+
+		ServerButton5
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				5
+			xpos					c-44
+			ypos					191
+			tabPosition				0
+			navUp                   ServerButton2
+			navDown                 ServerButton8
+			navLeft                 ServerButton4
+			labelText				""
+		}
+
+		ServerButton6
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				6
+			xpos					c-368
+			ypos					284
+			tabPosition				0
+			navUp                   ServerButton3
+			navRight                ServerButton7
+			labelText				""
+		}
+
+		ServerButton7
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				7
+			xpos					c-206
+			ypos					284
+			tabPosition				0
+			navUp                   ServerButton4
+			navLeft                 ServerButton6
+			navRight                ServerButton8
+			labelText				""
+		}
+
+		ServerButton8
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		MapButton
+			classname				ServerButton
+			scriptID				8
+			xpos					c-44
+			ypos					284
+			tabPosition				0
+			navUp                   ServerButton5
+			navLeft                 ServerButton7
+			labelText				""
+		}
+
+		ServerPlayers0
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				0
+			zpos					100
+			xpos					c-363
+			ypos					168
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode0
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				0
+			zpos					100
+			xpos					c-313
+			ypos					168
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist0
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				0
+			zpos					100
+			xpos					c-313
+			ypos					156
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerPlayers1
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				1
+			zpos					100
+			xpos					c-201
+			ypos					168
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode1
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				1
+			zpos					100
+			xpos					c-151
+			ypos					168
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist1
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				1
+			zpos					100
+			xpos					c-151
+			ypos					156
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerPlayers2
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				2
+			zpos					100
+			xpos					c-39
+			ypos					168
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode2
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				2
+			zpos					100
+			xpos					c11
+			ypos					168
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist2
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				2
+			zpos					100
+			xpos					c11
+			ypos					156
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerPlayers3
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				3
+			zpos					100
+			xpos					c-363
+			ypos					261
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode3
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				3
+			zpos					100
+			xpos					c-313
+			ypos					261
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist3
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				3
+			zpos					100
+			xpos					c-313
+			ypos					249
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerPlayers4
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				4
+			zpos					100
+			xpos					c-201
+			ypos					261
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode4
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				4
+			zpos					100
+			xpos					c-151
+			ypos					261
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist4
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				4
+			zpos					100
+			xpos					c-151
+			ypos					249
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerPlayers5
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				5
+			zpos					100
+			xpos					c-39
+			ypos					261
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode5
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				5
+			zpos					100
+			xpos					c11
+			ypos					261
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist5
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				5
+			zpos					100
+			xpos					c11
+			ypos					249
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerPlayers6
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				6
+			zpos					100
+			xpos					c-363
+			ypos					354
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode6
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				6
+			zpos					100
+			xpos					c-313
+			ypos					354
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist6
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				6
+			zpos					100
+			xpos					c-313
+			ypos					342
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerPlayers7
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				7
+			zpos					100
+			xpos					c-201
+			ypos					354
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode7
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				7
+			zpos					100
+			xpos					c-151
+			ypos					354
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist7
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				7
+			zpos					100
+			xpos					c-151
+			ypos					342
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerPlayers8
+		{
+			ControlName				Label
+			classname				ServerPlayers
+			scriptID				8
+			zpos					100
+			xpos					c-39
+			ypos					354
+			wide					52
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerMode8
+		{
+			ControlName				Label
+			classname				ServerMode
+			scriptID				8
+			zpos					100
+			xpos					c11
+			ypos					354
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ServerPlaylist8
+		{
+			ControlName				Label
+			classname				ServerPlaylist
+			scriptID				8
+			zpos					100
+			xpos					c11
+			ypos					342
+			wide					98
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		ServerStatusLabel
+		{
+			ControlName				Label
+			xpos					c-373
+			ypos					92
+			wide					492
+			tall					288
+			visible					0
+			labelText				""
+			textAlignment			center
+			font					PlaylistDescriptionFont
+			allcaps					1
+			fgcolor_override		"204 234 255 255"
+		}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Paging (three rows; the mouse wheel scrolls one row). The buttons are hidden by the script when everything fits on one page.
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		PrevPageButton
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		CompactButton
+			classname				ServerPageUpClass
+			xpos					c-373
+			ypos					388
+			wide					150
+			labelText				"PREVIOUS PAGE"
+			navUp					ServerButton6
+			navRight				NextPageButton
+		}
+
+		NextPageButton
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		CompactButton
+			classname				ServerPageDownClass
+			xpos					c-31
+			ypos					388
+			wide					150
+			labelText				"NEXT PAGE"
+			navUp					ServerButton8
+			navLeft					PrevPageButton
+			navRight				ServerSortButton
+		}
+
+		PageLabel
+		{
+			ControlName				Label
+			xpos					c-223
+			ypos					389
+			wide					192
+			tall					18
+			visible					1
+			labelText				""
+			textAlignment			center
+			font					PlaylistDescriptionFont
+			allcaps					1
+			fgcolor_override		"204 234 255 255"
+		}
+
+		PageUpGlyph
+		{
+			ControlName				ImagePanel
+			classname				ServerPagingGlyphClass
+			xpos					c-226
+			ypos					385
+			wide					26
+			tall					26
+			visible					1
+			scaleImage				1
+			image					"../ui/menu/map_select/mwheel_up"
+		}
+
+		PageDownGlyph
+		{
+			ControlName				ImagePanel
+			classname				ServerPagingGlyphClass
+			xpos					c-58
+			ypos					385
+			wide					26
+			tall					26
+			visible					1
+			scaleImage				1
+			image					"../ui/menu/map_select/mwheel_down"
+		}
+
+		PageUpGamepadGlyph
+		{
+			ControlName				Label
+			classname				ServerPagingGamepadGlyphClass
+			xpos					c-233
+			ypos					389
+			wide					40
+			tall					18
+			visible					0
+			labelText				"#MAP_PAGE_PREV_GLYPH"
+			textAlignment			center
+			font					FooterFont
+			activeInputExclusivePaint	gamepad
+		}
+
+		PageDownGamepadGlyph
+		{
+			ControlName				Label
+			classname				ServerPagingGamepadGlyphClass
+			xpos					c-65
+			ypos					389
+			wide					40
+			tall					18
+			visible					0
+			labelText				"#MAP_PAGE_NEXT_GLYPH"
+			textAlignment			center
+			font					FooterFont
+			activeInputExclusivePaint	gamepad
+		}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Preview of the focused server
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		NextMapImage
+		{
+			ControlName				ImagePanel
+			xpos					c+122
+			ypos					92
+			wide					251
+			tall					138
+			visible					1
+			scaleImage				1
+			image					""
+		}
+
+		NextMapImageFrame
+		{
+			ControlName				ImagePanel
+			xpos					c+122
+			ypos					92
+			wide					251
+			tall					138
+			visible					1
+			scaleImage				1
+			image					"../ui/menu/lobby/map_image_frame"
+		}
+
+		ServerVersionLabel
+		{
+			ControlName				Label
+			xpos					c+128
+			ypos					212
+			wide					120
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		VersionLabel
+		{
+			ControlName				Label
+			xpos					c+247
+			ypos					212
+			wide					120
+			tall					14
+			visible					0
+			labelText				""
+			textAlignment			east
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"255 255 255 255"
+		}
+
+		MapInfoBackground
+		{
+			ControlName				ImagePanel
+			xpos					c+122
+			ypos					234
+			wide					251
+			tall					108
+			visible					1
+			scaleImage				1
+			image					"../ui/menu/lobby/lobby_back_02"
+		}
+
+		NextMapName
+		{
+			ControlName				Label
+			xpos					c+129
+			ypos					239
+			auto_wide_tocontents	1
+			tall					28
+			visible					1
+			labelText				""
+			textAlignment			west
+			font					NextMapFont
+			allcaps					1
+			fgcolor_override		"204 234 255 255"
+		}
+
+		NextMapNameMed
+		{
+			ControlName				Label
+			xpos					c+129
+			ypos					239
+			auto_wide_tocontents	1
+			tall					28
+			visible					1
+			labelText				""
+			textAlignment			west
+			font					PlaylistDescriptionFont
+			allcaps					1
+			fgcolor_override		"204 234 255 255"
+		}
+
+		NextMapNameSmall
+		{
+			ControlName				Label
+			xpos					c+129
+			ypos					239
+			auto_wide_tocontents	1
+			tall					28
+			visible					1
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					1
+			fgcolor_override		"204 234 255 255"
+		}
+
+		NextMapPlaylist
+		{
+			ControlName				Label
+			xpos					c+129
+			ypos					265
+			wide					237
+			tall					12
+			visible					0
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					1
+			fgcolor_override		"204 234 255 255"
+		}
+
+		NextMapPack
+		{
+			ControlName				Label
+			xpos					c+129
+			ypos					265
+			wide					237
+			tall					12
+			visible					1
+			labelText				""
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					1
+			fgcolor_override		"138 170 200 255"
+		}
+
+		NextMapDesc
+		{
+			ControlName				Label
+			xpos					c+129
+			ypos					279
+			wide					230
+			auto_tall_tocontents	1
+			wrap					1
+			visible					1
+			labelText				""
+			textAlignment			north-west
+			font					PlaylistDescriptionFont
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		NextMapDescMed
+		{
+			ControlName				Label
+			xpos					c+129
+			ypos					279
+			wide					230
+			auto_tall_tocontents	1
+			wrap					1
+			visible					1
+			labelText				""
+			textAlignment			north-west
+			font					MOTDFont
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		NextMapDescSmall
+		{
+			ControlName				Label
+			xpos					c+129
+			ypos					279
+			wide					230
+			auto_tall_tocontents	1
+			wrap					1
+			visible					1
+			labelText				""
+			textAlignment			north-west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Search, sort and filter, under the preview
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		SearchLabel
+		{
+			ControlName				Label
+			xpos					c+122
+			ypos					385
+			wide					45
+			tall					16
+			visible					1
+			labelText				"#SEARCHBAR_LABEL"
+			textAlignment			west
+			font					MenuFontTiny
+			allcaps					0
+			fgcolor_override		"204 234 255 255"
+		}
+
+		BtnServerSearch
+		{
+			ControlName				TextEntry
+			xpos					c+168
+			ypos					385
+			wide					205
+			tall					16
+			visible					1
+			enabled					1
+			textHidden				0
+			editable				1
+			navDown					ServerSortButton
+			navLeft					NextPageButton
+			maxchars				50
+			textAlignment			"center"
+			font					Default_28
+			zpos					100
+			labelText				"#SEARCH_SERVERS"
+			classname				"BtnServerSearch"
+		}
+
+		ServerSortButton
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		CompactButton
+			classname				ServerSortClass
+			xpos					c+122
+			ypos					404
+			wide					124
+			labelText				"SORT"
+			navUp					BtnServerSearch
+			navLeft					NextPageButton
+			navRight				ServerFilterButton
+		}
+
+		ServerFilterButton
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		CompactButton
+			classname				ServerFilterClass
+			xpos					c+249
+			ypos					404
+			wide					124
+			labelText				"SHOW"
+			navUp					BtnServerSearch
+			navLeft					ServerSortButton
+		}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		FooterButtons
+		{
+			ControlName				CNestedPanel
+			xpos					0
+			ypos					r53
+			wide					f0
+			tall					16
+			visible					1
+			controlSettingsFile		"resource/ui/menus/panels/footer_buttons.res"
+		}
+	}
+}

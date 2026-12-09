@@ -115,7 +115,7 @@ resource/ui/menus/hudsettings_r1d.menu
 			pin_corner_to_sibling	0
 			pin_to_sibling_corner	2
 			xpos					10
-			navUp					SwchCustomInsignias
+			navUp					SwchServerBrowserStyle
 			navDown					SwchLegacyProgressbar
 			tabPosition				1
 			labelText				"#MENU_DAMAGE_NUMBERS"
@@ -197,13 +197,33 @@ resource/ui/menus/hudsettings_r1d.menu
 			pin_corner_to_sibling	0
 			pin_to_sibling_corner	2
 			navUp					SwchWatermark
-			navDown					SwchDamageNumbers
+			navDown					SwchServerBrowserStyle
 			labelText				"#MENU_CUSTOM_INSIGNIAS"
 			ConVar					"delta_titan_insignias_show"
 			list
 			{
 				"#SETTING_OFF"				0
 				"#SETTING_ON"				1
+			}
+		}
+
+		SwchServerBrowserStyle
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		SwitchButton
+			classname				ServerBrowserStyleClass
+			style					DialogListButton
+			pin_to_sibling			SwchCustomInsignias
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					SwchCustomInsignias
+			navDown					SwchDamageNumbers
+			labelText				"#MENU_SERVER_BROWSER_STYLE"
+			ConVar					"delta_server_browser_style"
+			list
+			{
+				"#SETTING_SERVER_BROWSER_CLASSIC"	0
+				"#SETTING_SERVER_BROWSER_TILES"		1
 			}
 		}
 

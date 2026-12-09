@@ -61,7 +61,7 @@ function CanCreateVoteOfType( voteTypeID, target, ignoreNextVoteTime = false )
 	    	//	break
 		
 	    	case eVoteType.nextMode:
-	    		if ( GetCinematicMode() )
+	    		if ( !ArrayContains( GetNextModeVoteOptions(), target ) )
 	    			return false
 	    		break
 	    }
@@ -70,8 +70,11 @@ function CanCreateVoteOfType( voteTypeID, target, ignoreNextVoteTime = false )
 	if ( GetConVarString( "mp_gamemode" ) == COOPERATIVE && ( voteTypeID == eVoteType.teamScramble || voteTypeID == eVoteType.toggleAlltalk ) )
 		return false
 
+	if ( voteTypeID == eVoteType.nextMode && GetNextModeVoteOptions().len() < 2 )
+		return false
+
 	// TEMP, they dont work yet
-	if ( voteTypeID == eVoteType.kickPlayer || voteTypeID == eVoteType.teamScramble || voteTypeID == eVoteType.nextMode )
+	if ( voteTypeID == eVoteType.kickPlayer || voteTypeID == eVoteType.teamScramble )
 		return false
 
 	return voteTypeID >= eVoteType.kickPlayer && voteTypeID < eVoteType.voteTargetInfo
@@ -83,4 +86,14 @@ function IsVoteInProgress()
         return level.ui.voteInProgress
 
     return level.nv.voteInProgress
+}
+
+// The game modes a Next Gamemode vote can pick: those of a playlist that mixes modes (Variety Pack...). Other playlists
+// only change the mode with the playlist, and the campaign plays its missions in order.
+function GetNextModeVoteOptions()
+{
+	if ( !IsMultiGamemodePlaylist() || GetCinematicMode() )
+		return []
+
+	return GetPlaylistUniqueModes( GetCurrentPlaylistName() )
 }

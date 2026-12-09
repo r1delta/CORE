@@ -43,6 +43,7 @@ IncludeScript( "ui/_loadout_shared" )
 IncludeFile( "ui/menu_image_walk_through" )
 IncludeFile( "ui/menu_main" )
 IncludeFile( "ui/menu_serverbrowser" )
+IncludeFile( "ui/menu_serverbrowser_tiles" )
 IncludeFile( "ui/menu_addons")
 IncludeFile( "ui/menu_hud_settings" )
 IncludeFile( "ui/menu_hud_settings_r1d" )
@@ -1027,6 +1028,7 @@ function InitMenus()
 	AddMenu( "ModesMenu", "resource/ui/menus/mode_select.menu" )
 	AddMenu( "MatchSettingsMenu", "resource/ui/menus/match_settings.menu" )
 	AddMenu( "ServerBrowserMenu", "resource/ui/menus/server_browser.menu", "#FIND_MATCH" )
+	AddMenu( "ServerBrowserTilesMenu", "resource/ui/menus/server_browser_tiles.menu", "#FIND_MATCH" )
 	AddMenu( "Addons", "resource/ui/menus/addons.menu", "ADDONS" )
 	AddMenu( "HudSettingsMenu", "resource/ui/menus/hudsettings.menu", "#HUD_SETTINGS" )
 	AddMenu( "HudSettingsR1DMenu", "resource/ui/menus/hudsettings_r1d.menu", "#HUD_SETTINGS_R1D" )
@@ -1123,6 +1125,7 @@ function InitMenus()
 	InitMainMenu( GetMenu( "MainMenu" ) )
 
 	InitServerBrowserMenu( GetMenu( "ServerBrowserMenu" ) )
+	InitServerBrowserTilesMenu( GetMenu( "ServerBrowserTilesMenu" ) )
 
 	InitAddonsMenu( GetMenu( "Addons" ) )
 
@@ -1248,7 +1251,7 @@ function InitMenus()
 			button.Show()
 	}
 
-	AddEventHandlerToButtonClass( menu, "ServerBrowserButtonClass", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "ServerBrowserMenu" ) ) )
+	AddEventHandlerToButtonClass( menu, "ServerBrowserButtonClass", UIE_CLICK, ServerBrowserButton_Activate )
 	AddEventHandlerToButtonClass( menu, "VoteButtonClass", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "VoteMenu" ) ) )
 	AddEventHandlerToButtonClass( menu, "VoteTargetButtonClass", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "VoteTargetMenu" ) ) )
 
@@ -1321,6 +1324,24 @@ function InitMenus()
 
 	//thread ToggleButtonStates( swchLookInvert )
 	InitChallengesMenu()
+}
+
+// The server browser style picked in the R1Delta settings (delta_server_browser_style): 1 the tile grid, 0 the classic list
+function GetServerBrowserMenu()
+{
+	if ( GetConVarInt( "delta_server_browser_style" ) == 1 )
+		return GetMenu( "ServerBrowserTilesMenu" )
+
+	return GetMenu( "ServerBrowserMenu" )
+}
+
+// Picks the browser when clicked, so a style change applies the next time it is opened
+function ServerBrowserButton_Activate( button )
+{
+	if ( button.IsLocked() )
+		return
+
+	AdvanceMenu( GetServerBrowserMenu() )
 }
 
 function AdvanceMenuEventHandler( menu )
@@ -1910,6 +1931,10 @@ function OpenMenuWrapper( menu, focusDefault )
 			OnOpenServerBrowserMenu( menu );
 			break;
 
+		case "ServerBrowserTilesMenu":
+			OnOpenServerBrowserTilesMenu( menu )
+			break
+
 		default:
 			if ( "openFunc" in menu.s )
 			{
@@ -2100,6 +2125,10 @@ function CloseMenuWrapper( menu )
 		case "ServerBrowserMenu":
 			OnCloseServerBrowserMenu( menu );
 			break;
+
+		case "ServerBrowserTilesMenu":
+			OnCloseServerBrowserTilesMenu( menu )
+			break
 
 		default:
 			if ( "closeFunc" in menu.s )
