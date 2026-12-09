@@ -11,6 +11,7 @@ function InitHudSettingsR1DMenu( menu )
 	SetupButton( menu.GetChild( "SwchScriptNotification" ), "#OPTIONS_MENU_ERROR_NOTIFICATION_DESC" )
 	SetupButton( menu.GetChild( "SwchWatermark" ), "#OPTIONS_MENU_DELTA_WATERMARK_DESC" )
 	SetupButton( menu.GetChild( "SwchCustomInsignias" ), "#OPTIONS_MENU_CUSTOM_INSIGNIAS_DESC" )
+	SetupButton( menu.GetChild( "SwchServerBrowserStyle" ), "#OPTIONS_MENU_SERVER_BROWSER_STYLE_DESC" )
 
 	AddEventHandlerToButtonClass( menu, "PCFooterButtonClass", UIE_GET_FOCUS, PCFooterButtonClass_Focused )
 }
