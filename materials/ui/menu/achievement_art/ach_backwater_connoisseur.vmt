@@ -1,0 +1,8 @@
+Basic
+{
+	$basetexture		"ui/menu/achievement_art/ach_backwater_connoisseur"
+	$translucent		1
+	$vertexcolor		1
+	$vertexalpha		1
+	$ignorez			1
+}

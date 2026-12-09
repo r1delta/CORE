@@ -560,6 +560,7 @@ function ChangeOnDeckBurnCardToActive( player )
         AddPlayerScore( player, "UsedBurnCard_Common" )
 
     Stats_IncrementStat( player, "misc_stats", "burnCardsSpent", 1 )
+    Achievements_OnBurnCardUsed( player, cardRef )
 
     player.SetActiveBurnCardIndex( idx )
     player.SetPersistentVar( "activeBCID", cardIndex )

@@ -1,0 +1,224 @@
+resource/ui/menus/viewstats.menu
+{
+	ViewStatsMenu
+	{
+		ControlName				Frame
+		xpos					0
+		ypos					0
+		zpos					3
+		wide					f0
+		tall					f0
+		autoResize				0
+		pinCorner				0
+		visible					1
+		enabled					1
+		PaintBackgroundType		0
+		infocus_bgcolor_override	"0 0 0 0"
+		outoffocus_bgcolor_override	"0 0 0 0"
+
+		MenuTitle
+		{
+			ControlName				Label
+			InheritProperties		MenuTitle
+			labelText				"#STATS_BUTTON_TEXT"
+		}
+
+		MenuCommon
+		{
+			ControlName				CNestedPanel
+			xpos					0
+			ypos					0
+			wide					f0
+			tall					f0
+			visible					1
+			controlSettingsFile		"resource/ui/menus/panels/menu_common.res"
+		}
+
+		MatchmakingStatus
+		{
+			ControlName				CNestedPanel
+			xpos					0
+			ypos					0
+			wide					f0
+			tall					f0
+			visible					1
+			controlSettingsFile		"resource/ui/menus/panels/matchmaking_status.res"
+		}
+
+		ImgTopBar
+		{
+			ControlName				ImagePanel
+			InheritProperties		MenuTopBar
+		}
+
+		// Category buttons
+		BtnOverview
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnOverview
+			xpos					30
+			ypos					86
+			navUp					BtnAchievements
+			navDown					BtnKills
+			tabPosition				1
+			labelText				"#STATS_OVERVIEW"
+		}
+		BtnKills
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnKills
+			pin_to_sibling			BtnOverview
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					BtnOverview
+			navDown					BtnTime
+			labelText				"#STATS_KILLS"
+		}
+		BtnTime
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnTime
+			pin_to_sibling			BtnKills
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					BtnKills
+			navDown					BtnDistance
+			labelText				"#STATS_TIME"
+		}
+		BtnDistance
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnDistance
+			pin_to_sibling			BtnTime
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					BtnTime
+			navDown					BtnPilotWeapons
+			labelText				"#STATS_DISTANCE"
+		}
+		BtnPilotWeapons
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnPilotWeapons
+			pin_to_sibling			BtnDistance
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					BtnDistance
+			navDown					BtnTitanWeapons
+			labelText				"#STATS_PILOT_WEAPONS"
+		}
+		BtnTitanWeapons
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnTitanWeapons
+			pin_to_sibling			BtnPilotWeapons
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					BtnPilotWeapons
+			navDown					BtnLevels
+			labelText				"#STATS_TITAN_WEAPONS"
+		}
+		BtnLevels
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnLevels
+			pin_to_sibling			BtnTitanWeapons
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					BtnTitanWeapons
+			navDown					BtnMisc
+			labelText				"#STATS_LEVELS"
+		}
+		BtnMisc
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnMisc
+			pin_to_sibling			BtnLevels
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					BtnLevels
+			navDown					BtnAchievements
+			labelText				"#STATS_MISC"
+		}
+		BtnAchievements
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		DefaultButton
+			classname				BtnAchievements
+			pin_to_sibling			BtnMisc
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			navUp					BtnMisc
+			navDown					BtnOverview
+			labelText				"#ACHIEVEMENTS"
+		}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		XPBarPanel
+		{
+			ControlName				CNestedPanel
+			classname				"XPBarPanel"
+			xpos 					c-345
+			ypos					325
+			zpos					105
+			wide 					690
+			tall 					71
+			visible					1
+			controlSettingsFile		"resource/UI/menus/eog_xpbar.res"
+		}
+
+		PilotImage
+		{
+			ControlName					ImagePanel
+			xpos 						10
+			ypos						60
+			zpos						100
+			wide						191
+			tall						450
+			image						"../ui/menu/loadouts/pilot_character_male_battle_rifle_imc"
+			visible						1
+			scaleImage					1
+
+			pin_to_sibling				XPBarPanel
+			pin_corner_to_sibling		3
+			pin_to_sibling_corner		3
+		}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+		ImgTitanfallLogoSmall
+		{
+			ControlName				ImagePanel
+			InheritProperties		TitanfallLogoSmall
+			zpos 					200
+		}
+
+		ImgBottomBar
+		{
+			ControlName				ImagePanel
+			InheritProperties		MenuBottomBar
+			zpos 					200
+		}
+
+		FooterButtons
+		{
+			ControlName				CNestedPanel
+			xpos					0
+			ypos					r53
+			wide					f0
+			tall					16
+			visible					1
+			controlSettingsFile		"resource/ui/menus/panels/footer_buttons.res"
+		}
+
+	}
+}

@@ -97,6 +97,8 @@ function main()
 	Globalize( SetChallengeTierBurnCards )
 	Globalize( GetChallengeEnumNameForRef )
 	Globalize( GetChallengeStorageArrayNameForRef )
+	Globalize( IsAchievement )
+	Globalize( GetAchievementCoinReward )
 	Globalize( DebugPrintAllChallenges )
 }
 
@@ -133,7 +135,9 @@ function GetChallengeEnumNameForRef( ref )
 		return "challenge"
 	if ( PersistenceEnumValueIsValid( "dailychallenge", ref ) )
 		return "dailychallenge"
-	Assert( 0, "Challenge ref is invalid, not in either challenge enum" )
+	if ( PersistenceEnumValueIsValid( "achievement", ref ) )
+		return "achievement"
+	Assert( 0, "Challenge ref is invalid, not in any challenge enum" )
 }
 
 function GetChallengeStorageArrayNameForRef( ref )
@@ -142,7 +146,22 @@ function GetChallengeStorageArrayNameForRef( ref )
 		return "challenges"
 	if ( PersistenceEnumValueIsValid( "dailychallenge", ref ) )
 		return "dailychallenges"
-	Assert( 0, "Challenge ref is invalid, not in either challenge enum" )
+	if ( PersistenceEnumValueIsValid( "achievement", ref ) )
+		return "achievements"
+	Assert( 0, "Challenge ref is invalid, not in any challenge enum" )
+}
+
+// Achievements (_achievements.nut) are challenges of their own categories: one tier, progress worked out by the server
+// from the player's stats instead of counted from a linked stat, and Black Market credits as the reward.
+function IsAchievement( challengeRef )
+{
+	return challengeRef in level.challengeData && "coinReward" in level.challengeData[ challengeRef ]
+}
+
+function GetAchievementCoinReward( challengeRef )
+{
+	Assert( IsAchievement( challengeRef ) )
+	return level.challengeData[ challengeRef ].coinReward
 }
 
 function AddChallenge( ref, title, desc, icon, weaponRef = null, progressDecimal = false )
@@ -186,9 +205,12 @@ function AddChallenge( ref, title, desc, icon, weaponRef = null, progressDecimal
 
 	if ( !IsUI() )
 	{
-		 local id = PersistenceGetEnumIndexForItemName( GetChallengeEnumNameForRef( ref ), ref )
+		 local enumName = GetChallengeEnumNameForRef( ref )
+		 local id = PersistenceGetEnumIndexForItemName( enumName, ref )
 		 if ( lastChallengeCategory == eChallengeCategory.DAILY )
 			id += PersistenceGetEnumCount("challenge")
+		 else if ( enumName == "achievement" )
+			id += ACHIEVEMENT_ID_OFFSET
 		 level.challengeData[ ref ].id <- id
 	}
 
@@ -317,6 +339,9 @@ function InitPlayerChallenges( player )
 
 	Assert( IsValid( player ) )
 	Assert( player.IsPlayer() )
+
+	if ( IsServer() )
+		thread Achievements_InitPlayer( player )
 
 	if ( IsItemLocked( "challenges", null, player ) )
 	{
@@ -534,7 +559,8 @@ function InitPlayerChallenges( player )
 		player.s.challengeProgress[ challengeRef ] <- persistenceValue
 
 		// Since this runs when a player connects, we store off their current challenge progress to new vars so EOG Summary can figure out what challenges were completed during the match
-		if ( IsServer() && !IsLobby() )
+		// (achievements are not in that summary)
+		if ( IsServer() && !IsLobby() && !IsAchievement( challengeRef ) )
 			player.SetPersistentVar( GetChallengeStorageArrayNameForRef(challengeRef) + "[" + challengeRef + "].previousProgress", persistenceValue )
 	}
 
@@ -795,6 +821,10 @@ function GetChallengeNameForTier( challengeRef, tier, player = null )
 	Assert( challengeRef in level.challengeData, "Tried to call GetChallengeNameForTier with invalid challenge ref" )
 	Assert( tier in level.challengeData[ challengeRef ].tierGoals, "Invalid challenge tier index" )
 
+	// An achievement has one tier and no tier suffix
+	if ( IsAchievement( challengeRef ) )
+		return [ level.challengeData[ challengeRef ].title ]
+
 	local weaponName = null
 	if ( level.challengeData[ challengeRef ].weaponRef != null )
 	{
@@ -918,6 +948,8 @@ function GetChallengeXPReward( challengeRef, tier, player = null )
 	//##########################################################################
 
 	Assert( challengeRef in level.challengeData, "Called GetChallengeXPReward with invalid challenge ref" )
+	if ( IsAchievement( challengeRef ) )
+		return 0
 	Assert( tier in level.challengeXPRewardsForTier )
 	return level.challengeXPRewardsForTier[ tier ]
 }
@@ -1108,7 +1140,9 @@ function PutChallengeNameOnLabel( label, challengeRef, tier = null, player = nul
 function SetChallengeNameTextOnLabel( label, name )
 {
 	Assert( name.len() )
-	if ( name.len() == 2 )
+	if ( name.len() == 1 )
+		label.SetText( name[0] )
+	else if ( name.len() == 2 )
 		label.SetText( name[0], name[1] )
 	else if ( name.len() == 3 )
 		label.SetText( name[0], name[1], name[2] )

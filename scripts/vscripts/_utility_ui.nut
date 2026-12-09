@@ -72,6 +72,28 @@ function UpdateMatchLobbyBackgroundSelection( type )
 	uiGlobal.matchLobbyBackgroundIndex = ((curIndex + 1) % BACKGROUND_COUNT)
 }
 
+// The achievement whose art the player picked as the lobby background (Personal Stats > Achievements), or null. The pick
+// is persistent data: right after a change the server has not sent it back yet, and what was picked is what counts.
+function GetLobbyBackgroundAchievement()
+{
+	local ref = GetPersistentVar( "lobbyBackground" )
+	if ( "lobbyBackgroundPicked" in uiGlobal )
+	{
+		if ( ref == uiGlobal.lobbyBackgroundPicked )
+			delete uiGlobal.lobbyBackgroundPicked
+		else
+			ref = uiGlobal.lobbyBackgroundPicked
+	}
+
+	return ( ref != null && IsAchievement( ref ) ) ? ref : null
+}
+
+function SetLobbyBackgroundAchievement( ref )
+{
+	uiGlobal.lobbyBackgroundPicked <- ( ref == null ? "" : ref )
+	ClientCommand( "SetLobbyBackground " + ( ref == null ? "none" : ref ) )
+}
+
 function GetLobbyBackgroundImage()
 {
 	Assert( IsConnected() )
@@ -83,6 +105,11 @@ function GetLobbyBackgroundImage()
 	local image = GetDefaultLobbyBackground()
 	if ( (GetLobbyTypeScript() == eLobbyType.MATCH) )
 		image = GetMatchLobbyBackground()
+
+	// The player's own pick stands in for the lobby's pictures, not for the Black Market's and Ranked Play's
+	local picked = GetLobbyBackgroundAchievement()
+	if ( picked != null )
+		image = GetAchievementLobbyBackground( picked )
 
 	// Special menu overwrites
 	switch( menuName )
@@ -99,7 +126,8 @@ function GetLobbyBackgroundImage()
 			break
     	case "CoopPartyMenu":
     	case "CoopPartyCustomMenu":
-    		image = LOBBY_BACKGROUND_MILITIA
+    		if ( picked == null )
+    			image = LOBBY_BACKGROUND_MILITIA
     		break
 	}
 

@@ -1524,6 +1524,7 @@ function InitPlayerStats( player )
 function AddCoins(player,ammount,type) {
 	local currentCount = player.GetPersistentVar("bm.coinCount")
 	player.SetPersistentVar("bm.coinCount", currentCount + ammount)
+	Achievements_OnCoinsEarned( player, ammount )
 }
 
 
@@ -1702,16 +1703,6 @@ function FillBurnCardDeckFromArray( player, array )
 	if ( IsLobby() )
 		Remote.CallFunction_NonReplay( player, "SCB_RefreshCards" )
 }
-
-function Ranked_PlayerConnected( player )
-{
-	
-	printt("Ranked_PlayerConnected: " + player )
-	printt("Rank mode: " + level.ui.rankEnableMode )
-
-	// eRankEnabledModes.ALLOWED_DURING_PERSONAL_GRACE_PERIOD
-
-	}
 
 function BurnCard_RefreshPlayer( player )
 {

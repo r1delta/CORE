@@ -72,6 +72,10 @@ function ServerCallback_UpdateClientChallengeProgress( challengeID, progress, sh
 	if ( !IsValid( player ) )
 		return
 
+	// An update from before InitPlayerChallenges, which is about to read the same progress from persistent data
+	if ( !( "clientChallengeProgress" in level ) )
+		return
+
 	// Get information about the challenge before we update it
 	local ref 				= GetChallengeRefFromID( challengeID )
 	local challengeName 	= GetChallengeName( ref, player )
@@ -264,7 +268,8 @@ function ShowChallengePopup( popupInfo )
 	for ( local i = popupInfo.challengeName.len() ; i < 5 ; i++ )
 		popupInfo.challengeName.append( null )
 	Assert( popupInfo.challengeName.len() == 5 )
-	AnnouncementMessage( GetLocalClientPlayer(), "#CHALLENGE_POPUP_HEADER_COMPLETED", challengeLocString, [255, 215, 35], [null, null, null, null, null], popupInfo.challengeName, "UI_InGame_ChallengeCompleted" )
+	local header = IsAchievement( popupInfo.ref ) ? "#ACHIEVEMENT_POPUP_HEADER" : "#CHALLENGE_POPUP_HEADER_COMPLETED"
+	AnnouncementMessage( GetLocalClientPlayer(), header, challengeLocString, [255, 215, 35], [null, null, null, null, null], popupInfo.challengeName, "UI_InGame_ChallengeCompleted" )
 
 	//if ( popupInfo.challengeDesc.len() == 1 )
 	//	file.challengePopupDesc.SetText( popupInfo.challengeDesc[0], popupInfo.challengeGoal )

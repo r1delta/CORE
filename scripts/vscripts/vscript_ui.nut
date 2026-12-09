@@ -34,6 +34,7 @@ IncludeFile( "_challenges_shared")
 IncludeScript( "_loadouts" )
 IncludeFile( "_stats_shared" )
 IncludeFile( "_challenges_content")
+IncludeFile( "_achievements" )
 IncludeFile( "_xp" )
 IncludeFile( "ui/_footer" )
 IncludeScript( "ui/menu_dev" )
@@ -624,6 +625,7 @@ function UICodeCallback_LevelInit( levelname )
 		uiGlobal.itemsInitialized <- true
 		InitStatsTables()
 		CreateChallenges()
+		CreateAchievements()
 	}
 
 	if ( uiGlobal.matchmaking )
@@ -1277,6 +1279,7 @@ function InitMenus()
 	AddEventHandlerToButtonClass( menu, "BtnTitanWeapons", UIE_CLICK, WeaponTitanStatsMenuHandler )
 	AddEventHandlerToButtonClass( menu, "BtnLevels", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "ViewStats_Levels_Menu" ) ) )
 	AddEventHandlerToButtonClass( menu, "BtnMisc", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "ViewStats_Misc_Menu" ) ) )
+	AddEventHandlerToButtonClass( menu, "BtnAchievements", UIE_CLICK, OpenAchievementsMenu )
 
 	// Black Market
 	local menu = GetMenu( "BlackMarketMainMenu" )

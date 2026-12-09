@@ -566,9 +566,23 @@ resource/ui/menus/lobby.menu
 			pin_to_sibling_corner	2
 			zpos 					900
 			navUp					BtnGameSummary
-			navDown					BtnChallenges
+			navDown					BtnAchievements
 			navRight				ListFriendlies
 			labelText				"#STATS_BUTTON_TEXT"
+		}
+		// Shown in the private lobby (ui/menu_lobby.nut), where Challenges moves down a row for it
+		BtnAchievements
+		{
+			ControlName				BaseModHybridButton
+			InheritProperties		CompactButton
+			pin_to_sibling			BtnStats
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	2
+			zpos 					900
+			navUp					BtnStats
+			navDown					BtnChallenges
+			navRight				ListFriendlies
+			labelText				"#ACHIEVEMENTS"
 		}
 		BtnChallenges
 		{
@@ -578,7 +592,7 @@ resource/ui/menus/lobby.menu
 			pin_corner_to_sibling	0
 			pin_to_sibling_corner	2
 			zpos 					900
-			navUp					BtnStats
+			navUp					BtnAchievements
 			navDown					BtnOptions
 			navRight				ListFriendlies
 			labelText				"#MENU_CHALLENGES"

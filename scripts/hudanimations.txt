@@ -49,7 +49,7 @@ event SoloLobby
 	StopEvent PrivateMatchLobby 0
 
 	Animate BtnEditPilotLoadouts		Position	"30 173"		Linear 0 0
-	Animate BtnOptions					Position	"30 311"		Linear 0 0
+	Animate BtnOptions					Position	"30 329"		Linear 0 0
 	Animate ImgTeamLogo					Alpha 		"0"				Linear 0 0
 	Animate LobbyFriendlyTeamBackground	Position	"r285 r219"		Linear 0 0
 }
@@ -101,7 +101,7 @@ event PrivateMatchLobby
 	StopEvent MatchLobby		0
 
 	Animate BtnEditPilotLoadouts		Position	"30 154"		Linear 0 0
-	Animate BtnOptions					Position	"30 243"		Linear 0 0
+	Animate BtnOptions					Position	"30 262"		Linear 0 0
 	Animate ImgTeamLogo					Alpha 		"255"			Linear 0 0
 	Animate LobbyFriendlyTeamBackground	Position	"r532 r219"		Linear 0 0
 }

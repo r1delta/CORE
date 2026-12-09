@@ -309,6 +309,10 @@ function GetEOGChallenges( maxNum = -1 )
 
 	foreach( challengeRef, val in allChallenges )
 	{
+		// The summary is of challenges
+		if ( IsAchievement( challengeRef ) )
+			continue
+
 		local startProgress = GetMatchStartChallengeProgress( challengeRef )
 		local finalProgress = GetCurrentChallengeProgress( challengeRef )
 		local startTier = GetChallengeTierForProgress( challengeRef, startProgress )
@@ -959,10 +963,7 @@ function UpdateBurnCardDeckStatus( textLabel, time = 2.0 )
 
 function RankedPlayAvailable()
 {
-	if ( IsPrivateMatch() && !IsDelta() )
-		return false
-
-	return PlaylistSupportsRankedPlay() && GameModeSupportsRankedPlay()
+	return MatchSupportsRankedPlay()
 }
 
 function PulsateElem( menu, element, startAlpha = 255, endAlpha = 50, rate = 1.0 )

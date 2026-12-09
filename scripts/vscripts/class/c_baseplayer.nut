@@ -72,6 +72,15 @@ else
 	}
 }
 
+// GetRank: the networked Ranked Play rank. R1Delta adds the native to C_BasePlayer after this script ran and the player
+// entities' class was made from C_BasePlayer; that class keeps this method, which calls the native once it is there.
+local nativeGetRank = ( "GetRank" in C_BasePlayer ) ? C_BasePlayer.GetRank : null
+C_BasePlayer.GetRank <- function() : ( nativeGetRank )
+{
+	local getRank = nativeGetRank != null ? nativeGetRank : C_BasePlayer.GetRank
+	return typeof getRank == "native function" ? getRank.call( this ) : 0
+}
+
 // The TFO client names R1's GetNextTitanRespawnAvailable GetTitanRespawnTime.
 if ( !( "GetNextTitanRespawnAvailable" in C_BasePlayer ) )
 {

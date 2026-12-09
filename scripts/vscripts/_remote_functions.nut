@@ -326,7 +326,7 @@ if ( IsMultiplayer() )
 	Remote.RegisterFunction( "ServerCallback_AnnounceWinner" )
 	Remote.RegisterFunction( "ServerCallback_AnnounceRoundWinner" )
 
-	Remote.RegisterFunction( "ServerCallback_ToggleRankedInGame" )
+	Remote.RegisterFunction( "ServerCallback_RankedPlayEnabled" )
 	Remote.RegisterFunction( "ServerCallback_SetShoulderTurretTarget" )
 	Remote.RegisterFunction( "ServerCallback_AddCinematicEventClientFunc" ) // an extra script layer on remote calls
 	Remote.RegisterFunction( "ServerCallback_CinematicFuncInitComplete" )   // an extra script layer on remote calls

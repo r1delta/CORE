@@ -122,6 +122,7 @@ RegisterUIVar( "createamatch_isPrivate", false )
 RegisterUIVar( "penalizeDisconnect", true )
 RegisterUIVar( "rankedPenalizeDisconnect", false )
 RegisterUIVar( "rankEnableMode", eRankEnabledModes.NOT_ENOUGH_PEOPLE )
+RegisterUIVar( "rankedPlayAvailable", false )	// the server counts Ranked Play (mp/_ranked.nut)
 RegisterUIVar( "isDedicatedServer", false )
 RegisterUIVar( "listenHostUsernameHash", null )
 

@@ -298,7 +298,9 @@ function Cl_MapspawnMain()
 			IncludeFile( "_stats_shared" )
 			InitStatsTables()
 			IncludeFile( "_challenges_content")
+			IncludeFile( "_achievements" )
 			CreateChallenges()
+			CreateAchievements()
 		}
 
 		IncludeFile( "client/cl_loader" )

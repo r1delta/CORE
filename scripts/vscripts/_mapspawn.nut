@@ -55,8 +55,10 @@
 		IncludeFile( "_stats_shared" )
 		InitStatsTables()
 		IncludeFile( "_challenges_content" )
+		IncludeFile( "_achievements" )
 		IncludeFile( "mp/_challenges" )
 		CreateChallenges()
+		CreateAchievements()
 		IncludeFile( "mp/_stats" )
 
 		IncludeFile( "_playlist" )
@@ -314,8 +316,10 @@
 	IncludeFile( "_stats_shared" )
 	InitStatsTables()
 	IncludeFile( "_challenges_content" )
+	IncludeFile( "_achievements" )
 
 	CreateChallenges()
+	CreateAchievements()
 	// InitChallenges()
 	IncludeFile( "mp/_stats" )
 	IncludeFile( "_menu_callbacks" )

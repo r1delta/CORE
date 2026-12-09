@@ -42,6 +42,7 @@ function TryBurnCardRewardForLevel( player, newLevel )
         deck.append( { cardRef = card, new = true } )
 
     FillBurnCardDeckFromArray( player, deck )
+    Achievements_OnBurnCardsEarned( player, cardPack.len() )
 }
 
 // don't think this does anything considering the rewards are static

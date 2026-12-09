@@ -117,6 +117,7 @@ function InitLobbyMenu( menu )
 	AddEventHandlerToButtonClass( menu, "EditBurnCardsButtonClass", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "BurnCards_InGame" ) ) )
 	AddEventHandlerToButtonClass( menu, "BtnBlackMarketClass", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "BlackMarketMainMenu" ) ) )
 	AddEventHandlerToButton( menu, "BtnStats", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "ViewStatsMenu" ) ) )
+	AddEventHandlerToButton( menu, "BtnAchievements", UIE_CLICK, OpenAchievementsMenu )
 	AddEventHandlerToButtonClass( menu, "BtnGameSummaryClass", UIE_CLICK, OnClickGameSummaryButton )
 	AddEventHandlerToButton( menu, "BtnChallenges", UIE_CLICK, ViewChallenges_Activate )
 	AddEventHandlerToButton( menu, "BtnChallenges", UIE_GET_FOCUS, LockedButtonGetFocusHandler )
@@ -1621,20 +1622,36 @@ function UpdateLobbyTypeButtons( menu, type )
 	local settingsButton = menu.GetChild( "SettingsButton" )
 	local trainingButton = menu.GetChild( "TrainingButton" )
 	local statsButton = menu.GetChild( "BtnStats" )
+	local achievementsButton = menu.GetChild( "BtnAchievements" )
 	local challengesButton = menu.GetChild( "BtnChallenges" )
 	local regenButton = menu.GetChild( "BtnRegen" )
 	local rankedButton = menu.GetChild( "RankedButton" )
 	local editPilotLoadoutsButton = menu.GetChild( "BtnEditPilotLoadouts" ) // Not in lobbyTypeButtons, because we never need to disable, just focus
 
 
-	local lobbyTypeButtons = [ bigPlayButton1, privateMatchButton, startMatchButton, mapsButton, modesButton, settingsButton, trainingButton, statsButton, challengesButton, regenButton, rankedButton ]
+	local lobbyTypeButtons = [ bigPlayButton1, privateMatchButton, startMatchButton, mapsButton, modesButton, settingsButton, trainingButton, statsButton, achievementsButton, challengesButton, regenButton, rankedButton ]
 
 	local enableList = {}
-	enableList[eLobbyType.SOLO] <- [ bigPlayButton1, privateMatchButton, trainingButton, statsButton, challengesButton, regenButton, rankedButton ]
+	enableList[eLobbyType.SOLO] <- [ bigPlayButton1, privateMatchButton, trainingButton, statsButton, achievementsButton, challengesButton, regenButton, rankedButton ]
 	enableList[eLobbyType.PARTY_LEADER] <- [ bigPlayButton1, privateMatchButton, statsButton, challengesButton, regenButton, rankedButton ]
 	enableList[eLobbyType.MATCH] <- [ editPilotLoadoutsButton, statsButton, challengesButton, regenButton, rankedButton ]
 	enableList[eLobbyType.PARTY_MEMBER] <- [ editPilotLoadoutsButton, statsButton, challengesButton, regenButton, rankedButton ]
-	enableList[eLobbyType.PRIVATE_MATCH] <- [ editPilotLoadoutsButton, startMatchButton, mapsButton, modesButton, settingsButton ]
+	enableList[eLobbyType.PRIVATE_MATCH] <- [ editPilotLoadoutsButton, startMatchButton, mapsButton, modesButton, settingsButton, statsButton ]
+
+	// The rows of the lobby types differ (scripts/hudanimations.txt places the first and the last of them):
+	// - The private lobby has Achievements under Personal Stats. Challenges, pinned under Personal Stats, goes a row lower.
+	// - Private Match has Personal Stats, a row more than fits above the chat. The chat starts a row lower and is that
+	//   much shorter; it is pinned by its top right corner, where a position counts upward.
+	local rowHeight = statsButton.GetBaseHeight()
+
+	local challengesPos = challengesButton.GetBasePos()
+	challengesButton.SetPos( challengesPos[0], challengesPos[1] + ( type == eLobbyType.SOLO ? rowHeight : 0 ) )
+
+	local chat = menu.GetChild( "LobbyTextChat" )
+	local chatLower = ( type == eLobbyType.PRIVATE_MATCH ) ? rowHeight : 0
+	local chatPos = chat.GetBasePos()
+	chat.SetPos( chatPos[0], chatPos[1] - chatLower )
+	chat.SetHeight( chat.GetBaseHeight() - chatLower )
 
 	local disableList = []
 

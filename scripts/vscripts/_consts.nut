@@ -1123,10 +1123,9 @@ enum eRankedContributionType
 const RANKED_TIER_COUNT 	= 5
 const RANKED_DIVISION_COUNT = 5
 
-const RANKED_DECAY_GEMS_LOST_PER_DAY = 1
 const RANKED_INVALID_SEASON = -12345
-const RANKED_SEASON_OFFSET = 539	// THIS NEEDS TO BE UPDATED AS SOON AS WE KNOW WHEN RANKED PLAY WILL SHIP SO THE FIRST PUBLIC SEASON IS SEASON 1, NOT > 1
-const RANKED_SEASONS_PER_MONTH = 1
+const RANKED_MONTHS_PER_SEASON = 3
+const RANKED_SEASON_OFFSET = 227	// Season 1 is January to March 2027; the quarter before it is the beta season (0)
 
 RANKED_SPLASH_COLORS_MAIN <- [ 139, 195, 98 ]
 RANKED_SPLASH_COLORS_GLOW <- [ 34, 90, 65, 255 ]
@@ -2230,8 +2229,20 @@ enum eChallengeCategory
 	REGEN_REQUIREMENTS,
 	DAILY,
 
+	ACHIEVEMENTS,		// Only used by the menu, opened from Personal Stats
+
+	ACHIEVEMENTS_BASE,
+	ACHIEVEMENTS_EXPEDITION,
+	ACHIEVEMENTS_FRONTIERS_EDGE,
+	ACHIEVEMENTS_IMC_RISING,
+	ACHIEVEMENTS_UPDATE_8,
+
 	CATEGORY_COUNT,
 }
+
+// Achievements share the challenge ID space of ServerCallback_UpdateClientChallengeProgress, above the challenge and daily
+// challenge IDs
+const ACHIEVEMENT_ID_OFFSET = 1000
 
 campaignMaps <- {}
 campaignMaps[ "mp_fracture" ] 		<- 0

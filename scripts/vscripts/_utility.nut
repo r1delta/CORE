@@ -5299,6 +5299,10 @@ function CheckEverythingUnlockedAchievement( player )
 	if ( player.GetPersistentVar( "ach_unlockEverything" ) )
 		return
 
+	// Everything is unlocked for a player who turned progression off; that is not having unlocked it
+	if ( DevEverythingUnlocked() || IsPlayerEverythingUnlocked( player ) )
+		return
+
 	foreach( item in allItems )
 	{
 		if ( item.type == itemType.TITAN_DECAL )
@@ -5309,6 +5313,7 @@ function CheckEverythingUnlockedAchievement( player )
 	}
 
 	player.SetPersistentVar( "ach_unlockEverything", true )
+	Achievements_Check( player, "ach_all_the_hardware" )
 }
 
 function GetWeaponModsFromDamageInfo( damageInfo )
@@ -5592,13 +5597,6 @@ function SaveDatePlayed( player )
 	Assert( IsPlayer( player ) )
 
 	player.SetPersistentVar( "lastTimePlayed", Daily_GetCurrentTime() )
-	if ( PlayerPlayingRanked( player ) )
-		UpdateGemDecayTime( player )
-}
-
-function UpdateGemDecayTime( player )
-{
-	player.SetPersistentVar( "ranked.nextGemDecayTime", Daily_GetCurrentTime() + GetRankedDecayRate() )
 }
 
 function SaveDateLoggedIn( player )

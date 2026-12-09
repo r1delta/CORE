@@ -103,9 +103,6 @@ function AddPlayerScore( player, scoreEvent, targetEnt = null, pointValueOverrid
 
 	local event = ScoreEventFromName( scoreEvent )
 
-	if ( level.onScoreEventFunc != null )
-		level.onScoreEventFunc.func.acall( [ level.onScoreEventFunc.scope, player, event ] )
-
 	local eventType = event.GetType()
 	local pointValue = event.GetPointValue()
 
@@ -120,6 +117,9 @@ function AddPlayerScore( player, scoreEvent, targetEnt = null, pointValueOverrid
 		pointValue = pointValueOverride
 
 	pointValue = floor( pointValue )
+
+	if ( level.onScoreEventFunc != null )
+		level.onScoreEventFunc.func.acall( [ level.onScoreEventFunc.scope, player, event, pointValue ] )
 
 	local multiple
 
