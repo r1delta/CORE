@@ -73,7 +73,9 @@ function main()
 // (a private match's settings included). The player limit may differ.
 function Ranked_GetServerIneligibleReason()
 {
-	if ( GetCinematicMode() )
+	// The campaign playlist, and any playlist that runs the campaign's cinematic mode (its playlist var can be
+	// overridden on either).
+	if ( GetCurrentPlaylistName() == CAMPAIGN || GetCinematicMode() )
 		return "campaign"
 
 	if ( !AchievementsEarnable() )
@@ -321,6 +323,8 @@ function Ranked_StopClock()
 
 function Ranked_PerformanceThink()
 {
+	// A match the server never counted (campaign, addons, overrides) is only reported when it ends
+	local counted = Ranked_GetServerIneligibleReason() == null
 	local wasTooLate = false
 	while ( !file.finished )
 	{
@@ -330,7 +334,11 @@ function Ranked_PerformanceThink()
 			return
 
 		local reason = Ranked_GetServerIneligibleReason()
-		if ( reason != null )
+		if ( reason == null )
+		{
+			counted = true
+		}
+		else if ( counted )
 		{
 			Ranked_VoidMatch( reason )
 			return
