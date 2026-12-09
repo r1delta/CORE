@@ -14,8 +14,9 @@ function main()
 	Globalize( GetPlayerVoteOption )
 	Globalize( GetVoteTargetInfo )
 	Globalize( GetVoteDuration )
-	Globalize( GetNextVotedMap )
 	Globalize( GetNextVotedMode )
+	Globalize( FilterCombosByVotedMode )
+	Globalize( GetVotedMapCombo )
 }
 
 // -------------------------
@@ -162,20 +163,61 @@ function GetVoteDuration()
 	return GetConVarFloat( "delta_vote_timer_duration" )
 }
 
-function GetNextVotedMap()
-{
-	if ( GetConVarString( "delta_vote_next_map" ) != "" )
-		return GetConVarString( "delta_vote_next_map" )
-
-	return GetMapName()
-}
-
 function GetNextVotedMode()
 {
 	if ( GetConVarString( "delta_vote_next_mode" ) != "" && !GetCinematicMode() )
 		return GetConVarString( "delta_vote_next_mode" )
 
 	return GameRules.GetGameMode()
+}
+
+// The combos of the mode a Next Gamemode vote picked, or all of combos when no vote is pending or none of them has that
+// mode. The vote is cleared once the match it picked the mode for is launched.
+function FilterCombosByVotedMode( combos )
+{
+	local votedMode = GetConVarString( "delta_vote_next_mode" )
+	if ( votedMode == "" )
+		return combos
+
+	local votedCombos = []
+	foreach ( combo in combos )
+	{
+		if ( combo.modeName == votedMode )
+			votedCombos.append( combo )
+	}
+
+	return votedCombos.len() > 0 ? votedCombos : combos
+}
+
+// The combo for the map a Next Level vote picked: one of combos on that map, else that map in the mode of the combo picked
+// without the vote (a map the vote offers that the playlist does not list, or not in the voted mode). The pick is kept when
+// no vote is pending, the map is not a known map, not every player owns its DLC group, or it does not have that mode.
+function GetVotedMapCombo( combos, pickedCombo )
+{
+	local votedMap = GetConVarString( "delta_vote_next_map" )
+	if ( votedMap == "" )
+		return pickedCombo
+
+	if ( !( votedMap in getconsttable().ePrivateMatchMaps ) || !ServerHasDLCMapGroupEnabled( GetDLCMapGroupForMap( votedMap ) ) )
+		return pickedCombo
+
+	local mapCombos = []
+	foreach ( combo in combos )
+	{
+		if ( combo.mapName == votedMap )
+			mapCombos.append( combo )
+	}
+
+	if ( mapCombos.len() > 0 )
+		return mapCombos[ RandomInt( 0, mapCombos.len() - 1 ) ]
+
+	if ( !MapSupportsMode( votedMap, pickedCombo.modeName ) )
+	{
+		printt( "Next Level vote: " + votedMap + " has no " + pickedCombo.modeName + ", keeping " + pickedCombo.mapName )
+		return pickedCombo
+	}
+
+	return { index = pickedCombo.index, mapName = votedMap, modeName = pickedCombo.modeName }
 }
 
 main()

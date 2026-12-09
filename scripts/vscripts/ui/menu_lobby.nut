@@ -129,6 +129,7 @@ function InitLobbyMenu( menu )
 	RegisterUIVarChangeCallback( "badRepPresent", UpdateLobbyBadRepPresentMessage )
 
 	RegisterUIVarChangeCallback( "nextMapModeComboIndex", NextMapModeComboIndex_Changed )
+	RegisterUIVarChangeCallback( "nextMapOverride", NextMapModeComboIndex_Changed )
 	RegisterUIVarChangeCallback( "privatematch_map", Privatematch_map_Changed )
 	RegisterUIVarChangeCallback( "privatematch_mode", Privatematch_mode_Changed )
 	RegisterUIVarChangeCallback( "privatematch_starting", Privatematch_starting_Changed )
@@ -1166,6 +1167,9 @@ function SetDisplayedMapByComboIndex( index )
 	}
 
 	local mapName = GetCurrentPlaylistMapByIndex( index )
+	if ( level.ui.nextMapOverride != null )
+		mapName = GetPrivateMatchMapNameForEnum( level.ui.nextMapOverride ) // a Next Level vote for a map not in this combo
+
 	local gameMode = GetCurrentPlaylistGamemodeByIndex( index )
 	SetDisplayedMapAndMode( mapName, gameMode )
 }

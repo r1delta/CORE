@@ -128,3 +128,7 @@ RegisterUIVar( "listenHostUsernameHash", null )
 RegisterUIVar( "ffaBased", false )
 
 RegisterUIVar( "voteInProgress", false )
+
+// The lobby's next map when it is not the map of the playlist combo nextMapModeComboIndex names (a Next Level vote for a
+// map the playlist does not list in that mode): its ePrivateMatchMaps value, else null
+RegisterUIVar( "nextMapOverride", null )
