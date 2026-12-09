@@ -317,6 +317,19 @@ if ( !IsUI() )
 			}
 		}
 
+		if ( initializedVersion < 23 )
+		{
+			// Gamemode loadouts for Wingman LTS, Marked for Death Pro, Pilot Skirmish and Scavenger
+			InitializeNewCustomLoadout( player, 19, 1 )
+			InitializeNewCustomLoadout( player, 20, 2 )
+			InitializeNewCustomLoadout( player, 21, 1 )
+			InitializeNewCustomLoadout( player, 22, 2 )
+			InitializeNewCustomLoadout( player, 23, 1 )
+			InitializeNewCustomLoadout( player, 24, 2 )
+			InitializeNewCustomLoadout( player, 25, 1 )
+			InitializeNewCustomLoadout( player, 26, 2 )
+		}
+
 		player.SetPersistentVar( "initializedVersion", PERSISTENCE_INIT_VERSION )
 		player.SetPersistentVar( "spawnAsTitan", false )
 	}
