@@ -87,9 +87,29 @@ function MeleeThread_TitanVsTitan_Internal( actions, action, attacker, target )
 				func = MeleeThread_OgreVsTitan
 				break
 			default:
-				// fallback to atlas if unknown
-				func = MeleeThread_AtlasVsTitan
-				break
+				local execution_type = Random( [ "atlas", "stryder" ] )
+
+				if ( titanType == "special_ogre") //just in case
+					execution_type = Random( [ "atlas", "ogre", "stryder" ] )
+
+				switch( execution_type )
+				{
+					case "atlas":
+						func = MeleeThread_AtlasVsTitan
+						break
+					
+					case "ogre":
+						func = MeleeThread_OgreVsTitan
+						break
+					
+					case "stryder":
+						func = MeleeThread_StryderVsTitan
+						break
+					
+					default:
+						func = MeleeThread_AtlasVsTitan
+						break
+				}
 		}
 
 		// If attacker is player, ensure the viewmodel has the required first-person anim,
