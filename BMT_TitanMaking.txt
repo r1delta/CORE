@@ -1,0 +1,14 @@
+NOTE the titan limit is 12 including base titans for now, as that is how many buttons the menu has.
+
+scripts to be altered:
+
+-Yoshi's_TitanCreator			to "create" it via my function
+
+-classes				import the SET file
+
+-_pdef					persistence data stuff
+
+
+if using a new model:
+
+-Yoshi's_TitanCreator			insert as const here
