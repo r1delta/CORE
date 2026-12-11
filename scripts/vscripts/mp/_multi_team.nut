@@ -92,31 +92,20 @@ function MultiTeam_GetTeamPlayerCount( team, exceptPlayer = null )
 	return count
 }
 
-// The first team with room. When every team is full (more players than the mode has places), the team with the fewest players.
+// The team for a player who has none of the mode's teams yet: Fireteam spreads the players, Wingman FFA fills one team after
+// the other (PickMultiTeam)
 function MultiTeam_PickTeamForPlayer( player )
 {
-	local smallestTeam = null
-	local smallestCount = null
-
+	local counts = {}
 	foreach ( team in file.teams )
-	{
-		local count = MultiTeam_GetTeamPlayerCount( team, player )
-		if ( count < file.teamSize )
-			return team
+		counts[ team ] <- MultiTeam_GetTeamPlayerCount( team, player )
 
-		if ( smallestCount == null || count < smallestCount )
-		{
-			smallestTeam = team
-			smallestCount = count
-		}
-	}
-
-	return smallestTeam
+	return PickMultiTeam( counts )
 }
 
 // Players come from the lobby on the IMC or the Militia. A player who picked a team in the private match lobby gets it
-// (GetMultiTeamLobbyPick) if it has room; the others fill the teams in the order they connect. Nobody is moved after that:
-// ShouldAutoBalancePlayer() refuses the autobalance and the team switch command in these modes.
+// (GetMultiTeamLobbyPick) if it has room; the others get one as they connect (MultiTeam_PickTeamForPlayer). Nobody is moved
+// after that: ShouldAutoBalancePlayer() refuses the autobalance and the team switch command in these modes.
 function MultiTeam_OnClientConnected( player )
 {
 	local team = player.GetTeam()
