@@ -366,9 +366,8 @@ function ShowPerformanceBreakdown( instant = true, playerSubset = null )
 	local oldRank = GetGemsToRank( oldGemCount )
 
 	file.gemGoals = GetPerformanceReqForGem( oldGemCount )
-	local gameModeIndex = GetPersistentVar( "savedScoreboardData.gameMode" )
-	local gameMode = PersistenceGetEnumItemNameForIndex( "gameModes", gameModeIndex )
-	local pointCategories = GetContributionMappingForGamemode( gameMode ).mapping // needs to come from persistence when we add support for more modes
+	local gameMode = GetRankedMatchGameMode()
+	local pointCategories = GetContributionMappingForGamemode( gameMode ).mapping
 	Assert( pointCategories.len() <= PersistenceGetArrayCount( "ranked.contributionPoints" ) )
 
 	local contributions = []
@@ -1143,6 +1142,24 @@ function PerformanceSort( a, b )
 	return 0
 }
 
+// The game mode the match was rated in. Free For All and Gun Game have no index in "gameModes" for
+// savedScoreboardData.gameMode to name them; it names the mode of data from before ranked.matchGameMode was written.
+function GetRankedMatchGameMode()
+{
+	local gameMode = GetPersistentVar( "ranked.matchGameMode" )
+	if ( gameMode != "" )
+		return gameMode
+
+	return PersistenceGetEnumItemNameForIndex( "gameModes", GetPersistentVar( "savedScoreboardData.gameMode" ) )
+}
+
+// A match without teams: its saved scoreboard lists every player in one order (PopulateScoreboardData)
+function RankedMatchWasFreeForAll()
+{
+	local gameMode = GetRankedMatchGameMode()
+	return gameMode == FFA || gameMode == GUN_GAME
+}
+
 function GetRankedMatchData()
 {
 	local playerData = []
@@ -1163,11 +1180,18 @@ function GetRankedMatchData()
 	playerDataVars[ TEAM_IMC ] <- "playersIMC"
 	playerDataVars[ TEAM_MILITIA ] <- "playersMCOR"
 
+	// In free for all the first players in the scoreboard order are on the IMC side and the rest on the Militia side,
+	// playerIndex is the place of the player in that order, and every other player is an opponent
+	local freeForAll = RankedMatchWasFreeForAll()
+	local myTeam = GetPersistentVar( "savedScoreboardData.playerTeam" )
+
 	local total = 0
 	foreach ( team, teamVar in playerDataVars )
 	{
 		local playerIndex
-		if ( GetPersistentVar( "savedScoreboardData.playerTeam" ) == team )
+		if ( freeForAll )
+			playerIndex = GetPersistentVar( "savedScoreboardData.playerIndex" ) - ( team == TEAM_IMC ? 0 : numPlayers[ TEAM_IMC ] )
+		else if ( myTeam == team )
 			playerIndex = GetPersistentVar( "savedScoreboardData.playerIndex" )
 
 		for ( local i = 0 ; i < numPlayers[ team ]; i++ )
@@ -1180,8 +1204,11 @@ function GetRankedMatchData()
 			local matchPerformance = GetPersistentVar( "savedScoreboardData." + teamVar + "[" + i + "].matchPerformance" )
 
 			local isPlayer = playerIndex != null && playerIndex == i
+			local rowTeam = team
+			if ( freeForAll )
+				rowTeam = isPlayer ? myTeam : GetEnemyTeam( myTeam )
 
-			playerData.append( { name = name, gen = gen, playingRanked = playingRanked, rank = rank, team = team, isPlayer = isPlayer, lvl = lvl, matchPerformance = matchPerformance } )
+			playerData.append( { name = name, gen = gen, playingRanked = playingRanked, rank = rank, team = rowTeam, isPlayer = isPlayer, lvl = lvl, matchPerformance = matchPerformance } )
 			total += matchPerformance
 		}
 	}
@@ -1555,7 +1582,7 @@ function EOGRanked_FooterData( footerData )
 	footerData.gamepad.append( { label = "#B_BUTTON_BACK" } )
 	footerData.pc.append( { label = "#BACK", func = PCBackButton_Activate } )
 
-	if ( IsFullyConnected() && GetPersistentVar( "ranked.matchValid" ) == "true" )
+	if ( IsFullyConnected() && GetPersistentVar( "ranked.matchValid" ) == "true" && !RankedMatchWasFreeForAll() )
 	{
 		footerData.gamepad.append( { label = "#Y_BUTTON_CHANGE_COMPARISON" } )
 		footerData.pc.append( { label = "#CHANGE_COMPARISON", func = Bind(CycleRankPage) } )
@@ -1590,6 +1617,9 @@ function CycleRankPageInternal()
 
 	Signal( menu, "StopMenuAnimation" )
 	file.currentPage = GetNextRankPage()
+	// Free for all has no teammates, and its opponents are all the players
+	if ( RankedMatchWasFreeForAll() )
+		file.currentPage = eEOGRankPage.ALL_PLAYERS
 
 	UpdatePageTitle()
 	thread ShowPerformanceBreakdown( true, file.currentPage )
