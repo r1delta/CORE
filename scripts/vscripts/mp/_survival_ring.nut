@@ -23,6 +23,8 @@ const SURVIVAL_RING_START_MARGIN = 1000	// beyond the edge of the farthest point
 const SURVIVAL_RING_OOB_TIME = 10		// seconds outside the ring before the out-of-bounds timer kills
 const SURVIVAL_RING_SPAWN_MARGIN = 1000	// a spawn point is used only this far inside the ring (about 12 s of its closing)
 const SURVIVAL_RING_SPAWN_FALLBACK = 8	// with none inside, the spawn points nearest the ring's center that are tried
+const SURVIVAL_RING_TITAN_DROP_TESTS = 100	// AI nodes inside the ring tried for an AI Titan's drop point
+const SURVIVAL_RING_TITAN_DROP_LEAD = 60		// seconds of closing the ring is still away from an AI Titan's drop point at least
 
 // The evac point: the AI node nearest the ring's center, within SURVIVAL_RING_FINAL_RADIUS, with open sky above a
 // dropship-sized hull and room around it
@@ -44,8 +46,11 @@ function main()
 	Globalize( SurvivalRing_SetupEvac )
 	Globalize( SurvivalRing_FindEvacPoint )
 	Globalize( SurvivalRing_CompareDist )
+	Globalize( SurvivalRing_FindTitanDropPoint )
+	Globalize( SurvivalRing_IsInside )
 
 	level.survivalRingCenter <- null
+	level.survivalRingShrinkSpeed <- 0.0	// units of radius a second while the ring closes
 }
 
 // ServerCommand does not exist yet when main() runs
@@ -70,6 +75,7 @@ function SurvivalRing_Start( pois )
 		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"" )
 	local duration = max( ( GetTimeLimit_ForGameMode() * 60.0 ).tointeger() - SURVIVAL_RING_FINAL_TIME - SURVIVAL_RING_DELAY, SURVIVAL_RING_MIN_CLOSE_TIME )
 	ServerCommand( "fnf_ring_shrink " + SURVIVAL_RING_FINAL_RADIUS + " " + duration + " " + SURVIVAL_RING_DELAY )
+	level.survivalRingShrinkSpeed = ( startRadius - SURVIVAL_RING_FINAL_RADIUS ) / duration
 
 	// SurvivalEvacMain runs it before it looks for the evac point
 	Evac_SetRoundEndSetupFunc( SurvivalRing_SetupEvac )
@@ -171,6 +177,50 @@ function SurvivalRing_FilterSpawnpoints( spawnpoints )
 	if ( nearest.len() > SURVIVAL_RING_SPAWN_FALLBACK )
 		nearest.resize( SURVIVAL_RING_SPAWN_FALLBACK )
 	return nearest
+}
+
+// A drop point for an AI Titan (mp/_gamemode_survival_ai_titan.nut): a random AI node inside the ring as it will be
+// SURVIVAL_RING_TITAN_DROP_LEAD seconds later, SURVIVAL_RING_SPAWN_MARGIN from that edge, where a Titan can land as at a
+// player's Titanfall (GetTitanReplacementPoint). Null when none of the SURVIVAL_RING_TITAN_DROP_TESTS tried is.
+function SurvivalRing_FindTitanDropPoint()
+{
+	local center = Vector( GetConVarFloat( "r1d_border_center_x" ), GetConVarFloat( "r1d_border_center_y" ), 0 )
+	local radius = max( GetConVarFloat( "r1d_border_radius" ) - level.survivalRingShrinkSpeed * SURVIVAL_RING_TITAN_DROP_LEAD, SURVIVAL_RING_FINAL_RADIUS )
+	local maxDist = radius - SURVIVAL_RING_SPAWN_MARGIN
+	local candidates = []
+	local nodeCount = GetNodeCount()
+	for ( local node = 0; node < nodeCount; node++ )
+	{
+		local pos = GetNodePos( node, HULL_HUMAN )
+		if ( Distance2D( pos, center ) <= maxDist )
+			candidates.append( pos )
+	}
+	ArrayRandomize( candidates )
+
+	local analysis = GetAnalysisForModel( ATLAS_MODEL, HOTDROP_TURBO_ANIM )
+	foreach ( index, pos in candidates )
+	{
+		if ( index >= SURVIVAL_RING_TITAN_DROP_TESTS )
+			break
+
+		local dropPoint = TitanHulldropSpawnpoint( analysis, pos )
+		if ( dropPoint == null || NearTitanfallBlocker( dropPoint ) || !EdgeTraceDropPoint( dropPoint ) || !TitanTestDropPoint( dropPoint, analysis ) )
+			continue
+
+		return { origin = dropPoint, angles = Vector( 0, RandomFloat( 0, 360 ), 0 ) }
+	}
+
+	return null
+}
+
+// Whether a position is inside the ring; everywhere without it
+function SurvivalRing_IsInside( origin )
+{
+	if ( level.survivalRingCenter == null )
+		return true
+
+	local center = Vector( GetConVarFloat( "r1d_border_center_x" ), GetConVarFloat( "r1d_border_center_y" ), 0 )
+	return Distance2D( origin, center ) <= GetConVarFloat( "r1d_border_radius" )
 }
 
 // the SDK's defaults of what SurvivalRing_Start changes (worldborder.cpp)
