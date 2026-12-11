@@ -4,8 +4,9 @@
 // player who stays outside it longer than r1d_border_oob_time.
 //
 // The ring is centered on a random point of interest and starts beyond the farthest one, so nobody starts outside. After
-// SURVIVAL_RING_DELAY seconds of play it closes, reaching SURVIVAL_RING_FINAL_RADIUS SURVIVAL_RING_CLOSED_TIME seconds into
-// the match (14 minutes of Survival's 15).
+// SURVIVAL_RING_DELAY seconds of play it closes, reaching SURVIVAL_RING_FINAL_RADIUS SURVIVAL_RING_FINAL_TIME seconds before
+// the time limit (at 20 minutes of Kings Canyon's 25): the last minutes are played around the point of interest the evac
+// dropship comes to.
 //
 // The evac dropship comes to the center of the ring (SurvivalRing_SetupEvac), when a single survivor team is left
 // (StartSurvival in mp/_gamemode_survival.nut).
@@ -15,7 +16,8 @@
 
 const SURVIVAL_RING_COLOR = "255 120 40"
 const SURVIVAL_RING_DELAY = 90
-const SURVIVAL_RING_CLOSED_TIME = 840	// seconds of play when the ring reaches SURVIVAL_RING_FINAL_RADIUS
+const SURVIVAL_RING_FINAL_TIME = 300		// seconds of play left at the time limit when the ring reaches SURVIVAL_RING_FINAL_RADIUS
+const SURVIVAL_RING_MIN_CLOSE_TIME = 60	// seconds it closes over at least, with a time limit too short for the two above
 const SURVIVAL_RING_FINAL_RADIUS = 2500
 const SURVIVAL_RING_START_MARGIN = 1000	// beyond the edge of the farthest point of interest
 const SURVIVAL_RING_OOB_TIME = 10		// seconds outside the ring before the out-of-bounds timer kills
@@ -66,7 +68,7 @@ function SurvivalRing_Start( pois )
 	ServerCommand( "r1d_border_enable 1; r1d_border_shape 1; r1d_border_center_x " + center.x.tointeger() + "; r1d_border_center_y " + center.y.tointeger() +
 		"; r1d_border_radius " + startRadius.tointeger() + "; r1d_border_pushback 0; r1d_border_oob_time " + SURVIVAL_RING_OOB_TIME +
 		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"" )
-	local duration = SURVIVAL_RING_CLOSED_TIME - SURVIVAL_RING_DELAY
+	local duration = max( ( GetTimeLimit_ForGameMode() * 60.0 ).tointeger() - SURVIVAL_RING_FINAL_TIME - SURVIVAL_RING_DELAY, SURVIVAL_RING_MIN_CLOSE_TIME )
 	ServerCommand( "fnf_ring_shrink " + SURVIVAL_RING_FINAL_RADIUS + " " + duration + " " + SURVIVAL_RING_DELAY )
 
 	// SurvivalEvacMain runs it before it looks for the evac point

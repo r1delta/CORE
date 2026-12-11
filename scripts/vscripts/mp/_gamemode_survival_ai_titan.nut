@@ -83,6 +83,10 @@ function CallAITitan( team, title, titanSettings, titanWeapon, isRespawn, spawnp
 
 	titan.SetSubclass( eSubClass.atdmFreeTitan )
 
+	// a map that announces Titanfalls (Kings Canyon) announces this one, which no player called in
+	if ( "titanfallAnnounceFunc" in level )
+		level.titanfallAnnounceFunc( null )
+
 	waitthread ScriptedHotDrop( titan, spawnpoint.GetOrigin(), spawnpoint.GetAngles(), "at_hotdrop_drop_2knee_turbo" )
 
 	// the hot drop ends early when the Titan dies in it

@@ -2311,3 +2311,33 @@
 
 	"wave"				"weapons/Satchel_Charge/SatchelCharge_ArmedBeep.wav"
 }
+
+///////////////////////////////////
+// Kings Canyon: the Apex announcer's Titanfall lines (mp/mp_rr_canyonlands_64k_x_64k.nut), mixed as the stock Titan ETA
+// lines (diag_mcor_sarah_firsttitan_*)
+///////////////////////////////////
+"R1D_KC_Announcer_StandByForTitanfall"
+{
+	"mixgroup"		"vo,DIAL,DIAL_TitanETA"
+	"radius"		"0"
+	"flags"			"drymix,noduck,omni"
+	"volume"		"1.2"
+	"ducks"			"all,0.51:200,1000,0,0"
+	"rndwave"
+	{
+	"wave"			"r1delta/vo/kc_announcer_standby_for_titanfall.wav"
+	}
+}
+
+"R1D_KC_Announcer_TitanfallApproaching"
+{
+	"mixgroup"		"vo,DIAL,DIAL_TitanETA"
+	"radius"		"0"
+	"flags"			"drymix,noduck,omni"
+	"volume"		"1.2"
+	"ducks"			"all,0.51:200,1000,0,0"
+	"rndwave"
+	{
+	"wave"			"r1delta/vo/kc_announcer_titanfall_approaching.wav"
+	}
+}

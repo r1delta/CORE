@@ -2,8 +2,19 @@
 // _mapspawn.nut runs this file with IncludeScript, which calls no main(): Mp_Rr_Canyonlands_main() runs at the end of the
 // file, as Mp_Mia_main() does in mp_mia.nut.
 
+const KINGS_CANYON_SURVIVAL_TIME_LIMIT = 25			// minutes of Survival here, where the playlist's 15 are too short
+const KINGS_CANYON_TITANFALL_CAUTION_COOLDOWN = 60.0	// seconds between two "Caution: Titanfall approaching battlefield"
+
 function Mp_Rr_Canyonlands_main()
 {
+	// Survival's time limit here (GetTimeLimit_ForGameMode). The closing ring reaches its last size 5 minutes before it
+	// (mp/_survival_ring.nut).
+	level.mapSurvivalTimeLimit <- KINGS_CANYON_SURVIVAL_TIME_LIMIT
+
+	// the Apex announcer's lines for a Titanfall
+	level.titanfallAnnounceFunc <- KingsCanyon_AnnounceTitanfall
+	level.kingsCanyonCautionTime <- 0.0
+
 	// Points of interest (mp/spawn.nut SetupPointsOfInterest): Apex's 17 hot zones, the info_survival_loot_hotzone script_refs
 	// of Apex's mp_rr_canyonlands_64k_x_64k_script.ent in their order there, moved to the converted map's coordinates, with
 	// their script_radius. Only 0, 1, 5, 7, 8 and 11 have pilot spawn points of the map; the others get some from spawn.nut.
@@ -92,6 +103,25 @@ function Mp_Rr_Canyonlands_main()
 				Vector( -3, -11177, 2996 ), Vector( -93, -12746, 2996 ), Vector( -1589, -12800, 2996 ) ],
 			lifeCrates = [ Vector( -749, -12522, 2760 ) ] },
 	]
+}
+
+// A Titan drops: a player's (mp/_replacement_titans.nut), or an AI Titan of Survival's Spectre team, which has no caller
+// (mp/_gamemode_survival_ai_titan.nut). The player who called it in hears "Stand by for Titanfall" in place of Spyglass's or
+// Sarah's line, and everyone else "Caution: Titanfall approaching battlefield", once a minute at most.
+function KingsCanyon_AnnounceTitanfall( caller )
+{
+	if ( caller != null )
+		EmitSoundOnEntityOnlyToPlayer( caller, caller, "R1D_KC_Announcer_StandByForTitanfall" )
+
+	if ( Time() < level.kingsCanyonCautionTime )
+		return
+	level.kingsCanyonCautionTime = Time() + KINGS_CANYON_TITANFALL_CAUTION_COOLDOWN
+
+	foreach ( player in GetPlayerArray() )
+	{
+		if ( player != caller )
+			EmitSoundOnEntityOnlyToPlayer( player, player, "R1D_KC_Announcer_TitanfallApproaching" )
+	}
 }
 
 Mp_Rr_Canyonlands_main()

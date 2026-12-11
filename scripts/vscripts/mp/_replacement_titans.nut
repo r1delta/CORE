@@ -628,8 +628,10 @@ function DropReplacementTitan( player, spawnPoint )
 
 	player.EndSignal( "Disconnected" )
 
-	//tell player one is en route
-	if ( player.titansBuilt )
+	//tell player one is en route, in the map's own lines where it has them (Kings Canyon)
+	if ( "titanfallAnnounceFunc" in level )
+		level.titanfallAnnounceFunc( player )
+	else if ( player.titansBuilt )
 		PlayConversationToPlayer( "TitanReplacement", player )
 	else
 		PlayConversationToPlayer( "FirstTitanInbound", player )

@@ -1331,6 +1331,14 @@ function GetTimeLimit_ForGameMode()
 			return GetCurrentPlaylistVarInt( "SCV_timelimit", 10 )
 			break // no real need to break after a return, but eh...
 
+		case SURVIVAL:
+			// A map can give Survival its own time limit (level.mapSurvivalTimeLimit: Kings Canyon's 25 minutes) in place of the
+			// playlist's. A time limit set over the playlist's (a private match's, a server's override) still goes first.
+			if ( "mapSurvivalTimeLimit" in level && GetCurrentPlaylistVarOrUseValue( "survival_timelimit", "" ) == GetCurrentPlaylistVarOrUseValueOriginal( "survival_timelimit", "" ) )
+				return level.mapSurvivalTimeLimit
+
+			return GameMode_GetTimeLimit( SURVIVAL )
+
 		default:
 			if ( !GameMode_IsDefined( GAMETYPE ) )
 				return GetCurrentPlaylistVarInt( "TDM_timelimit", 10 )
