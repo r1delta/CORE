@@ -509,9 +509,9 @@ function Ranked_FinishMatch()
 		humans[ team ] <- ( team in humans ? humans[ team ] : 0 ) + 1
 		humanCount++
 	}
-	// Free for all has no teams: as many humans in the match as two teams need
+	// Free for all and the multi team modes have no IMC and Militia: as many humans in the match as two teams need
 	local lowPlayerCount
-	if ( IsFFABased() )
+	if ( IsFFABased() || IsMultiTeamMode() )
 		lowPlayerCount = humanCount < 2 * RANKED_MIN_HUMANS_PER_TEAM
 	else
 		lowPlayerCount = !( TEAM_IMC in humans ) || !( TEAM_MILITIA in humans ) || humans[ TEAM_IMC ] < RANKED_MIN_HUMANS_PER_TEAM || humans[ TEAM_MILITIA ] < RANKED_MIN_HUMANS_PER_TEAM
@@ -551,11 +551,25 @@ function Ranked_GetResultModifier( player, players )
 		return player.GetTeam() == winningTeam ? winLoss : -winLoss
 	}
 
-	if ( player == level.winningPlayer )
+	// Free for all goes by the place of the player, the multi team modes by the place of his team
+	local multiTeam = IsMultiTeamMode()
+	if ( multiTeam ? player.GetTeam() == GetWinningTeam() : player == level.winningPlayer )
 		return winLoss
 
 	if ( result == "winner" )
 		return 0.0
+
+	if ( multiTeam )
+	{
+		local teams = []
+		foreach ( team in GetMultiTeams() )
+		{
+			if ( GetPlayerArrayOfTeam( team ).len() > 0 )
+				teams.append( team )
+		}
+
+		return Ranked_GetPlacementModifier( Ranked_GetTeamPlace( player.GetTeam(), teams ), teams.len(), winLoss )
+	}
 
 	return Ranked_GetPlacementModifier( Ranked_GetPlace( player, players ), players.len(), winLoss )
 }
@@ -574,15 +588,29 @@ function Ranked_GetPlace( player, players )
 	return place
 }
 
-// "placement" for a player who did not win: half the win for the top third of the players, half the loss for the bottom
-// third
-function Ranked_GetPlacementModifier( place, playerCount, winLoss )
+// 1 for the team with the highest score; teams tied in score share the better place
+function Ranked_GetTeamPlace( team, teams )
 {
-	local third = playerCount / 3
+	local score = GameRules.GetTeamScore( team )
+	local place = 1
+	foreach ( other in teams )
+	{
+		if ( GameRules.GetTeamScore( other ) > score )
+			place++
+	}
+
+	return place
+}
+
+// "placement" for a player or a team that did not win: half the win for the top third of the players or teams, half the
+// loss for the bottom third
+function Ranked_GetPlacementModifier( place, count, winLoss )
+{
+	local third = count / 3
 	if ( place <= third )
 		return winLoss / 2
 
-	if ( place > playerCount - third )
+	if ( place > count - third )
 		return -winLoss / 2
 
 	return 0.0

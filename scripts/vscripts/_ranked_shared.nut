@@ -56,6 +56,8 @@ function main()
 	level.rankedInitFuncs[ TITAN_BRAWL ]		 	<- null
 	level.rankedInitFuncs[ FFA ]				 	<- null
 	level.rankedInitFuncs[ GUN_GAME ]			 	<- null
+	level.rankedInitFuncs[ FIRETEAM ]			 	<- null
+	level.rankedInitFuncs[ WINGMAN_FFA ]		 	<- null
 
 	IncludeFile( "_ranked_gems" )
 
@@ -128,6 +130,7 @@ if ( IsUI() )
 		switch ( gameMode )
 		{
 			case ATTRITION:
+			case FIRETEAM:
 				return "#RANKED_POINT_DESC_ATTR_POINTS"
 			case CAPTURE_POINT:
 				return "#RANKED_POINT_DESC_ASSAULT_POINTS"
@@ -333,6 +336,12 @@ function RankedWinLossPercent( gamemode )
 		case GUN_GAME:
 			return GetCurrentPlaylistVarFloat( "ranked_wlpct_gg", 0.10 )
 
+		case FIRETEAM:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_fireteam", 0.05 )
+
+		case WINGMAN_FFA:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_wffa", 0.10 )
+
 		default:
 			return GetCurrentPlaylistVarFloat( "ranked_wlpct_def", 0.10 )
 	}
@@ -348,6 +357,7 @@ function CreateContributionMappingForGamemode( gamemode )
 	switch ( gamemode )
 	{
 		case ATTRITION:
+		case FIRETEAM:		// Attrition between four teams
 			return {
 				mapping =
 				[
@@ -383,6 +393,7 @@ function CreateContributionMappingForGamemode( gamemode )
 		case TEAM_DEATHMATCH:
 		case PILOT_SKIRMISH:
 		case FFA:		// _ranked_gamemodes sets the points of an assist
+		case WINGMAN_FFA:
 
 			local table = {
 				mapping =

@@ -220,6 +220,10 @@ function SetupGameInfoIcon( elemGroup )
 
 function GetTeamIcon( team )
 {
+	// the multi team modes: the player's team as their scoreboard shows it
+	if ( IsMultiTeamNumber( team ) )
+		return MultiTeam_GetTeamLogo( team, true )
+
 	switch ( team )
 	{
 		case TEAM_IMC:

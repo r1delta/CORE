@@ -12,7 +12,7 @@
 //   result                 what the win or loss (RankedWinLossPercent) goes by. "team" (without it): added for the
 //                          winning team, taken from the losing one. "winner": added for the winning player alone.
 //                          "placement": added for the winning player, half of it added for the rest of the top third of
-//                          the players and taken from the bottom third.
+//                          the players and taken from the bottom third. In the multi team modes the same by team.
 
 function main()
 {
@@ -32,6 +32,8 @@ function main()
 	file.values[ FFA ]					<- { par = 190.0, deathPenalty = 40, result = "placement", eventPoints = {} }	// pilot kills 100, assists 25
 	file.values[ FFA ].eventPoints[ eRankedContributionType.TDM_PILOT_ASSISTS ] <- 25
 	file.values[ GUN_GAME ]				<- { par = 200.0, deathPenalty = 25, pointsPerAssault = 100, result = "winner" }	// weapon levels
+	file.values[ FIRETEAM ]				<- { par = 7.0,   deathPenalty = 3, result = "placement" }	// attrition points, as Attrition
+	file.values[ WINGMAN_FFA ]			<- { par = 200.0, deathPenalty = 40, result = "placement" }	// pilot kills 100, assists 50
 }
 
 function GetRankedModeValues()
