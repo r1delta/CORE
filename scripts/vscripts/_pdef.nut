@@ -1197,6 +1197,7 @@ function InitPersistence()
     AddPersistenceKey("ranked.matchValid", "eMatchValid")
     AddPersistenceArray("ranked.contributionPoints", 8)
     AddPersistenceKey("ranked.contributionPoints", "int")
+    AddPersistenceKey("ranked.matchGameMode", "string") // the game mode of contributionPoints: ffa and gg have no gameModes index
     AddPersistenceKey("ranked.lastSponsorshipDate", "int")
     AddPersistenceKey("ranked.sponsorshipsRemaining", "int")
     AddPersistenceKey("ranked.mySponsorXuid", "string")

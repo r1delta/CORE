@@ -133,8 +133,8 @@ function AddModesFromPlaylist( playlist, modes )
 	{
 		local mode = GetPlaylistGamemodeByIndex( playlist, i )
 
-		// Playlists such as all_mini are ranking_supported but also contain modes (coop, ffa, gg, wlts, scv, ttdm, lf) that
-		// have no ranked contribution mapping; focusing one of those buttons used to throw in InitContributionMappingForGameMode
+		// Playlists such as all_mini are ranking_supported but also contain modes (coop, wlts, lf) that have no ranked
+		// contribution mapping; focusing one of those buttons used to throw in InitContributionMappingForGameMode
 		if ( !( mode in level.rankedInitFuncs ) )
 			continue
 

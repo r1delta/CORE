@@ -6,9 +6,9 @@
 // (PlayerQualifiedForRanked) and connected before it is too late in the match (TooLateForRanked).
 //
 // Performance is the rate of contribution: 100 * contribution per minute / par of the game mode (mp/_ranked_gamemodes),
-// the win or loss adding or taking RankedWinLossPercent of it at the end. The battlemark goals of the player's
-// battlemark count (_ranked_gems) say how many battlemarks it wins; missing the first goal damages the last battlemark,
-// or loses it when it is damaged already (or with the playlist's "ranked_lose_gem" on).
+// the result of the match adding or taking RankedWinLossPercent of it at the end (Ranked_GetResultModifier). The
+// battlemark goals of the player's battlemark count (_ranked_gems) say how many battlemarks it wins; missing the first
+// goal damages the last battlemark, or loses it when it is damaged already (or with the playlist's "ranked_lose_gem" on).
 
 const RANKED_PERFORMANCE_UPDATE_INTERVAL	= 2.0	// seconds between performance updates to the Rank Chip
 const RANKED_MIN_MINUTES					= 3.0	// a rate needs time: a player counts as present this long at least
@@ -393,6 +393,10 @@ function Leagues_OnScoreEvent( player, event, pointValue )
 	if ( contType == null || contType == eRankedContributionType.ASSAULT || contType == eRankedContributionType.DEFENSE )
 		return
 
+	local values = GetRankedModeValues()
+	if ( "eventPoints" in values && contType in values.eventPoints )
+		pointValue = values.eventPoints[ contType ]
+
 	local points = player.s.ranked.points
 	if ( !( contType in points ) )
 		points[ contType ] <- 0
@@ -422,6 +426,7 @@ function Ranked_GetContributions( player )
 {
 	local ranked = player.s.ranked
 	local values = GetRankedModeValues()
+	local pointsPerAssault = ( "pointsPerAssault" in values ) ? values.pointsPerAssault : 1
 	local contributions = []
 
 	foreach ( contType in GetContributionMapping() )
@@ -429,7 +434,7 @@ function Ranked_GetContributions( player )
 		switch ( contType )
 		{
 			case eRankedContributionType.ASSAULT:
-				contributions.append( player.GetAssaultScore() )
+				contributions.append( ( player.GetAssaultScore() * pointsPerAssault ).tointeger() )
 				break
 
 			case eRankedContributionType.DEFENSE:
@@ -491,28 +496,32 @@ function Ranked_FinishMatch()
 	}
 
 	local matchSeconds = Ranked_GetPlayedSeconds()
-	local winningTeam = GetWinningTeam()
-	local winLoss = RankedWinLossPercent( GAMETYPE )
+	local players = GetPlayerArray()
 
 	local humans = {}
-	foreach ( player in GetPlayerArray() )
+	local humanCount = 0
+	foreach ( player in players )
 	{
 		if ( player.IsBot() )
 			continue
 
 		local team = player.GetTeam()
 		humans[ team ] <- ( team in humans ? humans[ team ] : 0 ) + 1
+		humanCount++
 	}
-	local lowPlayerCount = !( TEAM_IMC in humans ) || !( TEAM_MILITIA in humans ) || humans[ TEAM_IMC ] < RANKED_MIN_HUMANS_PER_TEAM || humans[ TEAM_MILITIA ] < RANKED_MIN_HUMANS_PER_TEAM
+	// Free for all and the multi team modes have no IMC and Militia: as many humans in the match as two teams need
+	local lowPlayerCount
+	if ( IsFFABased() || IsMultiTeamMode() )
+		lowPlayerCount = humanCount < 2 * RANKED_MIN_HUMANS_PER_TEAM
+	else
+		lowPlayerCount = !( TEAM_IMC in humans ) || !( TEAM_MILITIA in humans ) || humans[ TEAM_IMC ] < RANKED_MIN_HUMANS_PER_TEAM || humans[ TEAM_MILITIA ] < RANKED_MIN_HUMANS_PER_TEAM
 
-	foreach ( player in GetPlayerArray() )
+	foreach ( player in players )
 	{
 		if ( !Ranked_IsPlaying( player ) )
 			continue
 
-		local performance = Ranked_GetPerformance( player )
-		if ( winningTeam != TEAM_UNASSIGNED )
-			performance *= player.GetTeam() == winningTeam ? 1.0 + winLoss : 1.0 - winLoss
+		local performance = Ranked_GetPerformance( player ) * ( 1.0 + Ranked_GetResultModifier( player, players ) )
 
 		local matchValid = "true"
 		if ( lowPlayerCount )
@@ -525,6 +534,88 @@ function Ranked_FinishMatch()
 	}
 }
 
+// The share of the performance the result of the match adds, or takes when negative: RankedWinLossPercent, for the team or
+// the place of the player as the game mode's "result" says (mp/_ranked_gamemodes)
+function Ranked_GetResultModifier( player, players )
+{
+	local winLoss = RankedWinLossPercent( GAMETYPE )
+	local values = GetRankedModeValues()
+	local result = ( "result" in values ) ? values.result : "team"
+
+	if ( result == "team" )
+	{
+		local winningTeam = GetWinningTeam()
+		if ( winningTeam == TEAM_UNASSIGNED )
+			return 0.0
+
+		return player.GetTeam() == winningTeam ? winLoss : -winLoss
+	}
+
+	// Free for all goes by the place of the player, the multi team modes by the place of his team
+	local multiTeam = IsMultiTeamMode()
+	if ( multiTeam ? player.GetTeam() == GetWinningTeam() : player == level.winningPlayer )
+		return winLoss
+
+	if ( result == "winner" )
+		return 0.0
+
+	if ( multiTeam )
+	{
+		local teams = []
+		foreach ( team in GetMultiTeams() )
+		{
+			if ( GetPlayerArrayOfTeam( team ).len() > 0 )
+				teams.append( team )
+		}
+
+		return Ranked_GetPlacementModifier( Ranked_GetTeamPlace( player.GetTeam(), teams ), teams.len(), winLoss )
+	}
+
+	return Ranked_GetPlacementModifier( Ranked_GetPlace( player, players ), players.len(), winLoss )
+}
+
+// 1 for the first player in the scoreboard order; players tied in it share the better place
+function Ranked_GetPlace( player, players )
+{
+	local compare = GetScoreboardCompareFunc()
+	local place = 1
+	foreach ( other in players )
+	{
+		if ( compare( other, player ) < 0 )
+			place++
+	}
+
+	return place
+}
+
+// 1 for the team with the highest score; teams tied in score share the better place
+function Ranked_GetTeamPlace( team, teams )
+{
+	local score = GameRules.GetTeamScore( team )
+	local place = 1
+	foreach ( other in teams )
+	{
+		if ( GameRules.GetTeamScore( other ) > score )
+			place++
+	}
+
+	return place
+}
+
+// "placement" for a player or a team that did not win: half the win for the top third of the players or teams, half the
+// loss for the bottom third
+function Ranked_GetPlacementModifier( place, count, winLoss )
+{
+	local third = count / 3
+	if ( place <= third )
+		return winLoss / 2
+
+	if ( place > count - third )
+		return -winLoss / 2
+
+	return 0.0
+}
+
 function Ranked_RecordMatch( player, performance, matchValid )
 {
 	local contributions = Ranked_GetContributions( player )
@@ -533,6 +624,7 @@ function Ranked_RecordMatch( player, performance, matchValid )
 		player.SetPersistentVar( "ranked.contributionPoints[" + i + "]", i < contributions.len() ? contributions[ i ] : 0 )
 
 	player.SetPersistentVar( "ranked.matchValid", matchValid )
+	player.SetPersistentVar( "ranked.matchGameMode", GAMETYPE )
 
 	// The battlemarks before the match, for the end-of-game screen: the last one won and the ones the match could win
 	local oldCount = GetPlayerTotalCompletedGems( player )

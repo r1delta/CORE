@@ -52,6 +52,12 @@ function main()
 	level.rankedInitFuncs[ CAPTURE_THE_FLAG ]	 	<- null
 	level.rankedInitFuncs[ MARKED_FOR_DEATH ]	 	<- null
 	level.rankedInitFuncs[ MARKED_FOR_DEATH_PRO ]	<- null
+	level.rankedInitFuncs[ SCAVENGER ]			 	<- null
+	level.rankedInitFuncs[ TITAN_BRAWL ]		 	<- null
+	level.rankedInitFuncs[ FFA ]				 	<- null
+	level.rankedInitFuncs[ GUN_GAME ]			 	<- null
+	level.rankedInitFuncs[ FIRETEAM ]			 	<- null
+	level.rankedInitFuncs[ WINGMAN_FFA ]		 	<- null
 
 	IncludeFile( "_ranked_gems" )
 
@@ -124,11 +130,16 @@ if ( IsUI() )
 		switch ( gameMode )
 		{
 			case ATTRITION:
+			case FIRETEAM:
 				return "#RANKED_POINT_DESC_ATTR_POINTS"
 			case CAPTURE_POINT:
 				return "#RANKED_POINT_DESC_ASSAULT_POINTS"
 			case COOPERATIVE:
 				return "#RANKED_POINT_DESC_COOP_POINTS"
+			case SCAVENGER:
+				return "#RANKED_POINT_DESC_ORE_DEPOSITED"
+			case GUN_GAME:
+				return "#RANKED_POINT_DESC_WEAPON_LEVELS"
 			default:
 				Assert( 0, "No descriptive string for gamemode " + gamemode )
 		}
@@ -230,6 +241,10 @@ function ScoreEventsAreInMapping( table )
 
 function AssignHintMessageForMapping( table )
 {
+	// A game mode the hints below do not describe names its own
+	if ( "hint" in table )
+		return table.hint
+
 	if ( "AttritionPoints" in table.scoreNames )
 		return "#RANKED_ANNOUNCE_ATTRITION"
 
@@ -309,6 +324,24 @@ function RankedWinLossPercent( gamemode )
 		case MARKED_FOR_DEATH_PRO:
 			return GetCurrentPlaylistVarFloat( "ranked_wlpct_mfd", 0.10 )
 
+		case SCAVENGER:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_scv", 0.10 )
+
+		case TITAN_BRAWL:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_ttdm", 0.05 )
+
+		case FFA:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_ffa", 0.10 )
+
+		case GUN_GAME:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_gg", 0.10 )
+
+		case FIRETEAM:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_fireteam", 0.05 )
+
+		case WINGMAN_FFA:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_wffa", 0.10 )
+
 		default:
 			return GetCurrentPlaylistVarFloat( "ranked_wlpct_def", 0.10 )
 	}
@@ -324,6 +357,7 @@ function CreateContributionMappingForGamemode( gamemode )
 	switch ( gamemode )
 	{
 		case ATTRITION:
+		case FIRETEAM:		// Attrition between four teams
 			return {
 				mapping =
 				[
@@ -358,6 +392,8 @@ function CreateContributionMappingForGamemode( gamemode )
 
 		case TEAM_DEATHMATCH:
 		case PILOT_SKIRMISH:
+		case FFA:		// _ranked_gamemodes sets the points of an assist
+		case WINGMAN_FFA:
 
 			local table = {
 				mapping =
@@ -482,6 +518,63 @@ function CreateContributionMappingForGamemode( gamemode )
 
 			return table
 
+		case SCAVENGER:
+			local table = {
+				mapping =
+				[
+					eRankedContributionType.ASSAULT 			// ore deposited, from GetAssaultScore()
+					eRankedContributionType.TDM_PILOT_KILLS		// from xpTypes mapping
+					eRankedContributionType.TDM_PILOT_ASSISTS	// from xpTypes mapping
+					eRankedContributionType.LOSS_PILOT_DEATH	// manually credited in _ranked_gamemodes
+				]
+
+				hint = "#RANKED_ANNOUNCE_SCAVENGER"
+			}
+
+			if ( !IsLobby() )
+			{
+				// lobby doesn't know about xp types and doesn't need to, yet
+				table.xpTypes <- {}
+
+				// Leagues_OnScoreEvent adds ranked points for these events
+				table.xpTypes[ XP_TYPE.PILOT_KILL ] 	<- eRankedContributionType.TDM_PILOT_KILLS
+				table.xpTypes[ XP_TYPE.PILOT_ASSIST ] 	<- eRankedContributionType.TDM_PILOT_ASSISTS
+			}
+
+			return table
+
+		case TITAN_BRAWL:
+			local table = {
+				mapping =
+				[
+					eRankedContributionType.DAMAGED_TITAN 		// scored automatically by _ranked
+					eRankedContributionType.KILLS_TITAN			// from xpTypes mapping
+					eRankedContributionType.LOSS_PILOT_DEATH	// manually credited in _ranked_gamemodes
+				]
+
+				xpTypes = {}
+			}
+
+			if ( !IsLobby() )
+			{
+				// Everyone is in a Titan without ejection: the kill of the player in it is a Pilot kill, and a point
+				// for the team. Leagues_OnScoreEvent adds ranked points for these events
+				table.xpTypes[ XP_TYPE.PILOT_KILL ] 	<- eRankedContributionType.KILLS_TITAN
+			}
+
+			return table
+
+		case GUN_GAME:
+			return {
+				mapping =
+				[
+					eRankedContributionType.ASSAULT 			// weapon level, from GetAssaultScore()
+					eRankedContributionType.LOSS_PILOT_DEATH	// manually credited in _ranked_gamemodes
+				]
+
+				hint = "#RANKED_ANNOUNCE_GUN_GAME"
+			}
+
 		default:
 			Assert( 0, "Unhandled gamemode " + gamemode )
 	}
@@ -575,9 +668,6 @@ if ( IsUI() )
 			return true
 
 		local modeName = GetCurrentPlaylistGamemodeByIndex( level.ui.nextMapModeComboIndex )
-		if ( !PersistenceEnumValueIsValid( "gameModes", modeName ) )
-			return false
-
 		return modeName in level.rankedInitFuncs
 	}
 }
