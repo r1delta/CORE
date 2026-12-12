@@ -395,6 +395,29 @@ function GetMultiTeams( gameMode = null )
 	return teams
 }
 
+// The team a player joins in a multi team mode when he has none of its teams yet, from the players each team has (team ->
+// count, for every team of the mode). Fireteam spreads the players over its teams: the team with the fewest, so four
+// players are one on each team and six are two, two, one and one. Wingman FFA fills its teams one after the other: the
+// first team with room, and the team with the fewest once all are full. The first of the teams wins a tie.
+function PickMultiTeam( counts, gameMode = null )
+{
+	if ( gameMode == null )
+		gameMode = GetMultiTeamModeName()
+
+	local teamSize = GetMultiTeamSize( gameMode )
+	local pickedTeam = null
+	foreach ( team in GetMultiTeams( gameMode ) )
+	{
+		if ( gameMode != FIRETEAM && counts[ team ] < teamSize )
+			return team
+
+		if ( pickedTeam == null || counts[ team ] < counts[ pickedTeam ] )
+			pickedTeam = team
+	}
+
+	return pickedTeam
+}
+
 // Fireteam's four teams are factions, from TEAM_SURVIVAL0 up. Each has:
 //   name            its name, a string token
 //   logo            its insignia. The Kodai and Delta Squad ones are the Titan insignias "Kodai Mining" and "Broken Star"

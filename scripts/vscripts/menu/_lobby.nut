@@ -460,8 +460,9 @@ function Lobby_GetMultiTeamMode()
 // var overrides (Lobby_StoreMultiTeamPicks), from which the match (MultiTeam_OnClientConnected) and the next lobby put
 // each player back on his team.
 // Called every frame: a player who is not on one of the selected mode's teams, or is one too many on his team, goes to the
-// team he picked before if it has room, else to the first team with room (the smallest when all are full). When the lobby
-// has no such mode selected, a player still on one of those teams goes to the smaller of the IMC and the Militia.
+// team he picked before if it has room, else to the team PickMultiTeam gives (Fireteam spreads the players, Wingman FFA
+// fills one team after the other). When the lobby has no such mode selected, a player still on one of those teams goes to
+// the smaller of the IMC and the Militia.
 function Lobby_UpdateMultiTeams()
 {
 	local modeName = Lobby_GetMultiTeamMode()
@@ -510,20 +511,7 @@ function Lobby_UpdateMultiTeams()
 
 		local newTeam = GetMultiTeamLobbyPick( player )
 		if ( newTeam == null || !( newTeam in counts ) || counts[ newTeam ] >= teamSize )
-		{
-			newTeam = teams[ 0 ]
-			foreach ( team in teams )
-			{
-				if ( counts[ team ] < teamSize )
-				{
-					newTeam = team
-					break
-				}
-
-				if ( counts[ team ] < counts[ newTeam ] )
-					newTeam = team
-			}
-		}
+			newTeam = PickMultiTeam( counts, modeName )
 
 		counts[ newTeam ]++
 		player.SetTeam( newTeam )
