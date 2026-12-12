@@ -1,7 +1,7 @@
 "playlists"
 {
 "version"	"stable"
-"versionNum"	"1964" // Never forget to bump this for every playlist update.
+"versionNum"	"1965" // Never forget to bump this for every playlist update.
 "at"
 {
 "vars"
@@ -3351,8 +3351,8 @@
 "name"	"#PL_survival"
 "lobbytitle"	"#PL_survival_lobby"
 "description"	"#PL_survival_desc"
-"max players"	"16"
-"max_players"	"16"
+"max players"	"60"
+"max_players"	"60"
 "cmdlineMapLoad"	"0"
 "max teams"	"2"
 "survival_team_size"	"2"
