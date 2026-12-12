@@ -238,6 +238,7 @@ function PilotMainHud( cockpit, player )
 	MainHud_InitXPBar( cockpit, player )
 	//MainHud_InitAnnouncement( mainVGUI, player )
 	MainHud_InitMinimap( mainVGUI, player )
+	MinimapRing_InitCockpit( cockpit, mainVGUI )
 	MainHUD_InitLockedOntoWarning( mainVGUI, player )
 
 	local antiTitanHint = panel.HudElement( "AntiTitanHint" )
@@ -416,6 +417,7 @@ function TitanMainHud( cockpit, player )
 	TitanHud_InitEjectHint( cockpit, player )
 	//MainHud_InitAnnouncement( mainVGUI, player )
 	MainHud_InitMinimap( mainVGUI, player )
+	MinimapRing_InitCockpit( cockpit, mainVGUI )
 	MainHUD_InitLockedOntoWarning( mainVGUI, player )
 
 	local _vguiElem

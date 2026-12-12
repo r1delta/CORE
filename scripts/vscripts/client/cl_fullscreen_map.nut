@@ -75,6 +75,7 @@ function ShowFullMap( player )
 	file.minimapFullscreenGroup.Show()
 	SetMinimapZoomOverride( file.fullscreenMinimapZoomAmount )//HACK / BUG -> should be redundant, but actually displays differently when doubled up with the next line.
 	SetMinimapFullOverride( file.fullscreenMinimapXPos, file.fullscreenMinimapYPos, file.fullscreenMinimapRotation, file.fullscreenMinimapZoomAmount )
+	thread MinimapRing_ShowFullscreen( Vector( file.fullscreenMinimapXPos, file.fullscreenMinimapYPos, 0 ), file.fullscreenMinimapRotation, file.fullscreenMinimapZoomAmount )
 }
 
 function ResetAndShowMinimap( player )
