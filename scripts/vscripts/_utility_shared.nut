@@ -3587,6 +3587,49 @@ function PointIsWithinBounds( point, mins, maxs )
 			 ( point.y >= mins.y && point.y <= maxs.y ) )
 }
 
+// Defuse (BIG_BROTHER): a bomb is planted
+function IsBigBrotherPanelHacked()
+{
+	if ( GAMETYPE != BIG_BROTHER )
+		return false
+
+	return level.nv.BigbrotherPanelHacked
+}
+
+// Defuse: the site the bomb is planted at, 1 for Site A and 2 for Site B; 0 while there is none
+function GetHackedBBPanelIndex()
+{
+	if ( GAMETYPE != BIG_BROTHER )
+		return 0
+
+	return level.nv.HackedBigbrotherPanelIndex
+}
+
+// Defuse: the bomb is going off
+function IsBigBrotherPanelExplosion()
+{
+	if ( GAMETYPE != BIG_BROTHER )
+		return false
+
+	return level.nv.BigBrotherPanelExplosion
+}
+
+function IsTeamElimination( team )
+{
+	foreach ( guy in GetPlayerArrayOfTeam( team ) )
+	{
+		if ( IsAlive( guy ) )
+			return false
+	}
+
+	return true
+}
+
+function IsMyTeamElimination( player )
+{
+	return IsTeamElimination( player.GetTeam() )
+}
+
 // Nexon bullshit
 
 function GetTeamIndex(team)

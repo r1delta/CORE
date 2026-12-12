@@ -77,7 +77,7 @@ function GetDisplayModes()
 		"all",
 		"at+fireteam",
 		"cp",
-		"ctf+ctt",
+		"ctf+ctt+bb",
 		"coop",
 		"scv",
 		"survival+survival_trios",
@@ -96,7 +96,7 @@ function GetVariantMenuForEntry( entry )
 		case "at+fireteam":
 			return "ModeVariantAttritionMenu"
 
-		case "ctf+ctt":
+		case "ctf+ctt+bb":
 			return "ModeVariantCTFMenu"
 
 		case "mfd+mfdp+tmfd+tmfdp":
@@ -393,7 +393,7 @@ function UpdateGametypeConVarsFromPlaylist( useBase = false )
 	local playlistScoreLimitName
 	local playlistTimeLimitName
 
-	if ( file.modeSettingsGameMode == "lts" || file.modeSettingsGameMode == "lf" )
+	if ( file.modeSettingsGameMode == "lts" || file.modeSettingsGameMode == "lf" || file.modeSettingsGameMode == "bb" )
 	{
 		playlistScoreLimitName = file.modeSettingsGameMode + "_roundscorelimit"
 		playlistTimeLimitName = file.modeSettingsGameMode + "_roundtimelimit"
@@ -605,7 +605,7 @@ function SetTitanRebuildTimeText( textElem, titanBuildTime )
 
 function SetScoreLimitText( textElem, scoreLimit )
 {
-	if ( file.modeSettingsGameMode == "lts" || file.modeSettingsGameMode == "lf" )
+	if ( file.modeSettingsGameMode == "lts" || file.modeSettingsGameMode == "lf" || file.modeSettingsGameMode == "bb" )
 		textElem.SetText( "#N_ROUND_WINS", scoreLimit )
 	else
 		textElem.SetText( "#N_POINTS", scoreLimit )

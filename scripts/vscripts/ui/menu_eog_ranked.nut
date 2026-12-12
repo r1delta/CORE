@@ -1559,6 +1559,12 @@ function GetStringForContributionType( contType, gameMode )
 
 		case eRankedContributionType.MarkedEscort:
 			return "#RANKED_POINT_DESC_MARKED_ESCORT"
+
+		case eRankedContributionType.BombPlanted:
+			return "#RANKED_POINT_DESC_BOMBS_PLANTED"
+
+		case eRankedContributionType.BombDefused:
+			return "#RANKED_POINT_DESC_BOMBS_DEFUSED"
 	}
 }
 

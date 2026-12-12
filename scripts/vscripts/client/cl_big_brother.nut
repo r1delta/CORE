@@ -1,188 +1,152 @@
-const TEAM_NEUTRAL = 0
-const TEAM_FRIENDLY = 1
-const TEAM_ENEMY = 2
+// Defuse (game mode "bb", see mp/big_brother.nut), client side:
+//   the icon over each bomb site, with what to do there, how far it is and, around the icon, the bomb's fuse
+//   the notice at the left when a bomb is planted: the site and the countdown to the explosion
+//   the notice to the planter's team while he plants
+//   the view of the explosion from outside
+//   the announcements at the start of a round
+// The HUD elements of the notices are in resource/ui/delta_hud.res; the site icons are the hardpoint icons of
+// resource/ui/mpcapturepoint.res.
 
-const EXPLO_TIME = 30
-
-capturePointColor <- {}
-capturePointColor[ TEAM_NEUTRAL ] <- StringToColors( CAPTURE_POINT_COLOR_NEUTRAL )
-capturePointColor[ TEAM_ENEMY ] <- StringToColors( CAPTURE_POINT_COLOR_ENEMY )
-capturePointColor[ TEAM_FRIENDLY ] <- StringToColors( CAPTURE_POINT_COLOR_FRIENDLY )
-capturePointColor[ "TEAM_ENEMY_CAP" ] <- StringToColors( CAPTURE_POINT_COLOR_ENEMY_CAP )
-capturePointColor[ "TEAM_FRIENDLY_CAP" ] <- StringToColors( CAPTURE_POINT_COLOR_FRIENDLY_CAP )
-
-PrecacheHUDMaterial( "HUD/capture_point_status_round_orange_a" )
-PrecacheHUDMaterial( "HUD/capture_point_status_round_blue_a" )
-PrecacheHUDMaterial( "HUD/capture_point_status_round_grey_a" )
-
-const CAPTURE_POINT_UI_UPDATE = "CapturePointUIUpdate"
+const BB_ICON_OFFSET_Z = 95				// the site icon floats this far above the panel's origin
+const BB_TIMER_FLASH_TIME = 15.0		// the countdown flashes red and yellow for its last seconds
+const BB_ROUND_ANNOUNCEMENT_TIME = 5.0
 
 function main()
 {
+	PrecacheHUDMaterial( "HUD/capture_point_status_round_blue_hacked_a" )
+	PrecacheHUDMaterial( "HUD/capture_point_status_round_blue_hacked_b" )
+	PrecacheHUDMaterial( "HUD/capture_point_status_round_orange_hacked_a" )
+	PrecacheHUDMaterial( "HUD/capture_point_status_round_orange_hacked_b" )
+	PrecacheHUDMaterial( "HUD/stopwatch_icon" )
+	PrecacheHUDMaterial( "HUD/notification_bg_black" )
+	PrecacheHUDMaterial( "HUD/notification_bg_yellow" )
+
 	file.bigBrotherPanelNames <- { bb_panel_a = 0, bb_panel_b = 1 }
 	file.controlPanels <- {}
-	AddCreateCallback( "prop_control_panel", BigBrotherControlPanelCreate )
-	AddCreateCallback( "titan_soul", BBCreateCallback_TitanSoul )
+
+	// the bomb notice
+	file.bombHud <- null				// group of everything in it
+	file.bombHudBG <- null
+	file.bombHudSiteLabel <- null
+	file.bombHudTimer <- null
+	file.bombHudNotification <- null
+	file.bombHudSubNotification <- null
+	file.bombHudShownFor <- null		// the time the bomb whose notice is up was planted at, null with no notice up
+	file.plantingNotification <- null
+	file.isPanelHackingStart <- false
+
+	AddCreateCallback( "prop_bigbrother_panel", BigBrotherControlPanelCreate )
 
 	RegisterServerVarChangeCallback( "gameState", VarChangedCallback_GameStateChanged )
-	
-	RegisterSignal( "HardpointCaptureStateChanged" )
-	RegisterSignal( CAPTURE_POINT_UI_UPDATE )
-	Globalize( HardpointChanged )
-	AddPlayerFunc( Bind( CapturePoint_AddPlayer ) )
-	Globalize( CapturePoint_AddPlayer )
-	Globalize( OnHardpointCockpitCreated )
-	Globalize( HardpointEntityChanged )
+	RegisterServerVarChangeCallback( "attackingTeam", UpdateBBPanels )
+	RegisterServerVarChangeCallback( "BigbrotherPanelHacked", UpdateBBPanels )
+	RegisterServerVarChangeCallback( "BigBrotherPanelExplosion", UpdateBBPanels )
 
+	RegisterSignal( "BBBombHudChanged" )
 
-	RegisterSignal( "Stop_VDU" )
 	AddCallback_OnClientScriptInit( BB_AddPlayer )
-	// AddCreateCallback( "info_hardpoint", OnHardpointCreated )
 
+	Globalize( ClientCodeCallback_OnBBPanelChanged )
+	Globalize( BBpanelChanged )
+	Globalize( BB_GameModeAnnouncement )
+	Globalize( SCB_BBAttackerHacks )
+	Globalize( SCB_BBDefenderHacks )
+	Globalize( SCB_BBPanelHackingStart )
+	Globalize( SCB_BBPanelHackingEnd )
+	Globalize( SCB_BBExplosion )
+	Globalize( SCB_BBPreMatchStart )
 }
 
-
-function GetColorForTeam( hardpoint )
+// The engine calls this when what a panel tells the clients about its bomb changes (in progress, start time, fuse).
+function ClientCodeCallback_OnBBPanelChanged( panel )
 {
-	local hardpointTeam = hardpoint.GetTeam()
-	local playerTeam = GetLocalViewPlayer().GetTeam()
-
-	if ( hardpointTeam == TEAM_UNASSIGNED )
-		return capturePointColor[TEAM_NEUTRAL]
-	else if ( hardpointTeam == playerTeam )
-		return capturePointColor[TEAM_FRIENDLY]
-	else
-		return capturePointColor[TEAM_ENEMY]
-}
-
-function GetIconNameForTeam( team, hardpointID )
-{
-	local iconName
-	local iconIdString = GetHardpointIcon( hardpointID )
-
-	if ( team == TEAM_UNASSIGNED )
-		iconName = "HUD/capture_point_status_round_grey_a"
-	else if ( team == GetLocalViewPlayer().GetTeamNumber() )
-		iconName = "HUD/capture_point_status_round_blue_a"
-	else
-		iconName = "HUD/capture_point_status_round_orange_a"
-
-	return iconName
-}
-
-function HardpointEntityChanged( player )
-{
-	if ( player != GetLocalViewPlayer() )
+	if ( !IsValid( panel ) )
 		return
 
-	UpdateHardpointVisibility()
-	HardpointChanged( hardpoint )
+	BBpanelChanged( panel )
 }
-
-function UpdateHardpointLabelAndColor( player, hardpoint )
-{
-	// // sets the color of the bar for the local players team
-	// local team = hardpoint.GetTeam()
-	// local color = GetColorForTeam( hardpoint )
-	// if ( hardpoint == player.GetHardpointEntity() )
-	// {
-	// 	player.s.captureBarData.color = color
-	// 	player.s.captureBarData.labelText = "UPLINK"
-	// }
-
-	// player.s.labelText.SetText( "UPLINK" )
-	// hardpoint.s.color = color
-
-	// level.ent.Signal( CAPTURE_POINT_UI_UPDATE )
-}
-
-
-function CapturePoint_AddPlayer( player )
-{
-	if ( "hardpointArray" in player.s )
-		return
-	//---------------------------------------------
-	// Create HUD elements for capturing capture points
-	//---------------------------------------------
-	player.s.captureBarData <- {
-		startProgress = null
-		goalProgress = null
-		durationToCapture = null
-		color = null
-		labelText = null
-		statusText = null
-		isVisible = null
-		arrowCount = null
-	}
-
-	player.s.hardpointsHidden <- true
-	player.s.hardpointArray <- []
-
-	file.captureBarAnchor <- HudElement( "CaptureBarAnchor" )
-
-	local index = 0
-	player.s.worldIcon <- HudElementGroup( "CapturePoint_" + index )
-	player.s.worldIcon.CreateElement( "CapturePointIcon_" + index )
-	player.s.progressBar <- player.s.worldIcon.CreateElement( "CapturePointIconBG_" + index )
-	player.s.statusText <- HudElement( "CaptureBarStatus_" + index )
-	player.s.labelText <- HudElement( "CaptureBarLabel_" + index )
-
-
-}
-
-function OnHardpointCreated( hardpoint, isRecreate )
-{
-	if ( hardpoint.GetHardpointID() < 0 )
-		return
-
-	hardpoint.s.previousOwnerTeam <- -1	// force the icons etc to be updated on connect
-	hardpoint.s.currentProgress <- 0
-	hardpoint.s.lastCappingTeam <- null
-	hardpoint.s.lastOwner <- null
-	hardpoint.s.pulseSpeed <- null
-
-	hardpoint.s.startProgress <- null
-	hardpoint.s.goalProgress <- null
-	hardpoint.s.durationToCapture <- null
-	hardpoint.s.color <- null
-
-	//---------------------------------------------
-	// Create icons for the capture points
-	// The have unique names but the same icons
-	// Also adds status indicator to the HUD
-	//---------------------------------------------
-
-	local player = GetLocalViewPlayer()
-	if ( !player )
-		return
-
-	if ( !( "hardpointArray" in player.s ) )
-		CapturePoint_AddPlayer( player )
-
-	//---------------------------------------------
-	// Set up data about the hardpoint
-	//---------------------------------------------
-
-	player.s.hardpointArray.append( hardpoint )
-
-	HardpointChanged( hardpoint )
-}
-
 
 function BB_AddPlayer( player )
 {
-	player.cv.BBTitanIcon <- HudElement( "NeutralPetTitanIcon" )
-	player.cv.BBTitanIcon.SetClampToScreen( CLAMP_RECT )
-	player.cv.BBTitanIcon.SetADSFade( 0, 0, 0, 1 )
-	// player.cv.BBTitanIcon.Show()
+	local group = HudElementGroup( "BBPanelHacksHudElement" )
+
+	file.bombHudBG = group.CreateElement( "BBPanelHackedNotificationBG" )
+	group.CreateElement( "BBPanelStopWatchBG" )
+	group.CreateElement( "BBPanelStopWatchIcon" )
+	file.bombHudSiteLabel = group.CreateElement( "BBPanelLabel" )
+	file.bombHudTimer = group.CreateElement( "BBPanelTimerNotification" )
+	file.bombHudNotification = group.CreateElement( "BBPanelHackedNotification" )
+	file.bombHudSubNotification = group.CreateElement( "BBPanelHackedSubNotification" )
+	group.Hide()
+	file.bombHud = group
+
+	file.plantingNotification = HudElement( "MyTeamPlayerBBPanelHacking" )
+	file.plantingNotification.Hide()
+
+	DisableFreeCamMode()
+	ClearCrosshairPriority( crosshairPriorityLevel.FREECAM )
+
+	// a panel may have been created before the HUD was
+	UpdateBBPanels()
+
+	thread BBPanelsThink()
+}
+
+// A panel changes hands on the server (planted, defused, reset for the next round) and the local player's view can move to a
+// player of the other team (kill replay, spectating): what the icons and the panels' screens show follows within a moment.
+function BBPanelsThink()
+{
+	local shownViewTeam = null
+
+	for ( ;; )
+	{
+		wait 0.2
+
+		local player = GetLocalViewPlayer()
+		if ( !IsValid( player ) )
+			continue
+
+		local changed = player.GetTeam() != shownViewTeam
+		shownViewTeam = player.GetTeam()
+
+		foreach ( panel in file.controlPanels )
+		{
+			if ( !IsValid( panel ) || panel.GetTeam() == panel.s.shownTeam )
+				continue
+
+			changed = true
+		}
+
+		if ( !changed )
+			continue
+
+		UpdateBBPanels()
+
+		foreach ( panel in file.controlPanels )
+		{
+			if ( IsValid( panel ) )
+				BBPanelRefresh( panel )
+		}
+	}
 }
 
 function VarChangedCallback_GameStateChanged()
 {
+	if ( GetGameState() >= eGameState.WinnerDetermined )
+		file.isPanelHackingStart = false
+
+	UpdateBBPanels()
+}
+
+function UpdateBBPanels()
+{
 	foreach ( index, panel in file.controlPanels )
 	{
-		BigBrotherUpdatePanel( panel, index )
+		if ( IsValid( panel ) )
+			BigBrotherUpdatePanel( panel, index )
 	}
+
+	UpdateBombHud()
 }
 
 function BigBrotherControlPanelCreate( ent, isRecreate )
@@ -190,587 +154,424 @@ function BigBrotherControlPanelCreate( ent, isRecreate )
 	local name = ent.GetName()
 	if ( !( name in file.bigBrotherPanelNames ) )
 		return
-	printt( "BigBrotherControlPanelCreate: ", name )
+
 	local index = file.bigBrotherPanelNames[ name ]
 	file.controlPanels[ index ] <- ent
 
 	local worldIcon = HudElementGroup( "CapturePoint_" + index )
 	worldIcon.CreateElement( "CapturePointIcon_" + index )
 	local progressBar = worldIcon.CreateElement( "CapturePointIconBG_" + index )
-	local statusText = HudElement( "CaptureBarStatus_" + index )
-	local labelText = HudElement( "CaptureBarLabel_" + index )
 
-	worldIcon.Show()
-
-	local offset = Vector(0,0,76)
+	local offset = Vector( 0, 0, BB_ICON_OFFSET_Z )
 	worldIcon.SetEntity( ent, offset, 0.5, 1.0 )
 	worldIcon.SetClampToScreen( CLAMP_RECT )
 	worldIcon.SetADSFade( deg_cos( 5 ), deg_cos( 2 ), 0, 1 )
-	worldIcon.SetWorldSpaceScale( 1.0, 0.7, 500, 3500 )
+	worldIcon.SetWorldSpaceScale( 0.7, 1.0, 500, 3500 )
 
 	ent.s.worldIcon <- worldIcon
+	ent.s.progressBar <- progressBar
+	ent.s.inProgress <- false	// the fuse is drawn around the icon
+	ent.s.shownTeam <- null		// the panel's team when the icon was last worked out
 
-	GetPanelRanges( ent )
-
+	// the distance to the site, under the icon
 	ent.s.statusText <- HudElement( "CaptureBarStatus_" + index )
 	ent.s.statusText.SetEntity( ent, offset, 0.5, 0.0 )
 	ent.s.statusText.SetClampToScreen( CLAMP_RECT )
-	ent.s.statusText.Show()
-
+	ent.s.statusText.SetADSFade( deg_cos( 5 ), deg_cos( 2 ), 0, 1 )
 	ent.s.statusText.SetAutoTextVector( "#HUD_DISTANCE_METERS", HATT_DISTANCE_METERS, ent.GetOrigin() )
-	ent.s.VGUIFunc <- UpdateBBText
+	ent.s.statusText.SetText( "" )
 
 	if ( !ent.s.statusText.IsAutoText() )
 		ent.s.statusText.EnableAutoText()
 
+	// what to do at the site, over the icon
 	ent.s.labelText <- HudElement( "CaptureBarLabel_" + index )
-	ent.s.labelText.SetText("Hack") 
-	ent.s.labelText.Show()
+	ent.s.labelText.SetADSFade( deg_cos( 5 ), deg_cos( 2 ), 0, 1 )
+
 	BigBrotherUpdatePanel( ent, index )
-	if(CanUpdateVGUI(ent))
-	{
-		local stateElement = ent.s.HudVGUI.s.state
-		local controlledItem = ent.s.HudVGUI.s.controlledItem
-		controlledItem.SetText( "" )
-		stateElement.SetText( "" )
-	}
-
-	// statusText.SetEntity( ent, offset, 0.5, 0.0 )
-	// statusText.SetClampToScreen( CLAMP_RECT )
-	// statusText.SetFOVFade( deg_cos( 40 ), deg_cos( 15 ), 0, 1 )
-	// statusText.SetADSFade( deg_cos( 5 ), deg_cos( 2 ), 0, 1 )
-	statusText.Show()
+	BBpanelChanged( ent )
 }
 
-function CanUpdateVGUI( panel )
-{
-	if ( panel.s.VGUIFunc == null )
-		return false
-
-	if ( panel.s.HudVGUI == null )
-		return false
-
-	// if ( panel.s.targetArray.len() == 0 )
-	// 	return false
-
-	return true
-}
-
-function UpdateBBText(panel) {
-
-	local stateElement = panel.s.HudVGUI.s.state
-	local controlledItem = panel.s.HudVGUI.s.controlledItem
-	if(level.nv.bbHackStartTime == 0.0)
-	{
-		// based on if the player is attacking or defending set the text and color appropriately
-		local player = GetLocalViewPlayer()
-		if ( player.GetTeam() != level.nv.attackingTeam )
-		{
-			controlledItem.SetText( "DEFEND" )
-			controlledItem.SetColor( 0, 255, 0, 255 )
-
-			stateElement.SetText( "PANEL SECURE" )
-		}
-		else
-		{
-			controlledItem.SetText( "HACK" )
-			controlledItem.SetColor( 255, 0, 0, 255 )
-			stateElement.SetText( "Destroy " )
-		}
-		return
-	}
-	if(level.nv.bbHackStartTime == 0.0)
-	{
-		stateElement.SetAutoText( "", HATT_COUNTDOWN_TIME, 0 )
-		stateElement.EnableAutoText()
-		controlledItem.SetText( "" )
-		return
-	}
-	local endTime = level.nv.bbHackStartTime + EXPLO_TIME
-	stateElement.SetAutoText( "", HATT_COUNTDOWN_TIME, endTime )
-
-
-	controlledItem.SetText( "Defend")
-	controlledItem.SetColor( 0, 255, 0, 255 )
-	panel.s.labelText.SetAutoText( "#DEFEND_COUNTDOWNTIME", HATT_COUNTDOWN_TIME, endTime )
-	panel.s.labelText.EnableAutoText()
-	// stateElement.SetText( Time().tointeger() + "" )
-}
-
-function UpdateHardpointIconPosition( player )
-{
-	local hardpoint
-	foreach ( arrayHardpoint in player.s.hardpointArray )
-	{
-		if ( arrayHardpoint.GetHardpointID() != level.nv.activeUplinkID )
-			continue
-
-		hardpoint = arrayHardpoint
-		break
-	}
-
-	Assert( hardpoint )
-
-	local terminal = hardpoint.GetTerminal()
-	Assert( terminal, "No terminal" )
-
-	// attach icon hud element to the hardpoint at the location of the ICON attachment of the terminal
-	// offset is based on a box of 120 x 80 and a icon 48 x 48 in the lower left corner
-	player.s.worldIcon.SetEntityOverhead( terminal, Vector( 0, 0, 0 ), 0.5, 1.0 )
-	player.s.worldIcon.SetClampToScreen( CLAMP_RECT )
-	player.s.worldIcon.SetADSFade( deg_cos( 5 ), deg_cos( 2 ), 0, 1 )
-	//player.s.worldIcon.SetWorldSpaceScale( 0.9, 0.4, 500, 3500 )
-	player.s.worldIcon.Show()
-
-	player.s.statusText.Show()
-	player.s.statusText.SetADSFade( deg_cos( 5 ), deg_cos( 2 ), 0, 1 )
-
-	player.s.labelText.Show()
-	player.s.labelText.SetADSFade( deg_cos( 5 ), deg_cos( 2 ), 0, 1 )
-}
-
-
-// DOESNT NEED COCKPIT
-function UpdateHardpointVisibility()
-{
-	local player = GetLocalViewPlayer()
-
-	if ( !GamePlaying() || player.s.hardpointsHidden || level.nv.activeUplinkID == null )
-	{
-		player.s.worldIcon.Hide()
-		player.s.statusText.Hide()
-		player.s.labelText.Hide()
-	}
-	else
-	{
-		UpdateHardpointIconPosition( player )
-	}
-
-	level.ent.Signal( CAPTURE_POINT_UI_UPDATE )
-}
-
-function HideHardpointIcons( player )
-{
-	player.s.hardpointsHidden = true
-	UpdateHardpointVisibility()
-}
-
-function ShowHardpointIcons( player )
-{
-	player.s.hardpointsHidden = false
-	UpdateHardpointVisibility()
-}
-
-function HardpointChanged( hardpoint )
+function BigBrotherUpdatePanel( panel, index )
 {
 	local player = GetLocalViewPlayer()
 	if ( !IsValid( player ) )
 		return
 
-	UpdateHardpointVisibility()
-	local state = hardpoint.GetHardpointState()
-
-	local color = GetColorForTeam( hardpoint )
-	local IconName = GetIconNameForTeam( hardpoint.GetTeam(), hardpoint.GetHardpointID() )
-
-	local worldIcon = player.s.worldIcon
-	local index = hardpoint.GetHardpointID()
-	local capturePointIcon = worldIcon.GetElement( "CapturePointIcon_" + index ) // gotta be a better way
-	capturePointIcon.SetImage( IconName )
-	capturePointIcon.SetColor( color.r, color.g, color.b )
-
-	UpdateHardpointLabelAndColor( player, hardpoint )
-	///HardpointProgressBarUpdate( player, hardpoint )
-
-	if ( hardpoint.GetEstimatedCaptureTime() > Time() && state != CAPTURE_POINT_STATE_NEXT )
-	{
-		local startTime = hardpoint.GetHardpointProgressRefPoint()
-		local endTime = hardpoint.GetEstimatedCaptureTime()
-		local currentProgress = GraphCapped( Time(), startTime, endTime, 1.0, 0.0 )
-
-		printt( startTime, endTime, currentProgress, endTime - Time() )
-
-		// player.s.progressBar.SetBarProgressOverTime( currentProgress, 0.0, endTime - Time() )
-	}
-	else
-	{
-		// player.s.progressBar.SetBarProgress( 0.0 )
-	}
-
-	player.s.progressBar.SetColor( color.r, color.g, color.b, color.a )
-
-	if ( player.s.statusText.IsAutoText() )
-		player.s.statusText.DisableAutoText()
-
-	if ( state == CAPTURE_POINT_STATE_NEXT )
-	{
-		player.s.statusText.SetAutoText( "", HATT_COUNTDOWN_TIME, hardpoint.GetEstimatedCaptureTime() )
-		player.s.statusText.EnableAutoText()
-	}
-	else
-	{
-		if ( hardpoint.GetTeam() == player.GetTeam() )
-			player.s.statusText.SetAutoText( "#DEFEND_COUNTDOWNTIME", HATT_GAME_COUNTDOWN_SECONDS, hardpoint.GetEstimatedCaptureTime() )
-		else
-			player.s.statusText.SetText( "HACK" )
-	}
-
-	level.ent.Signal( CAPTURE_POINT_UI_UPDATE )
-}
-function BigBrotherUpdatePanel( panel, index )
-{
-	local capturePointIcon = panel.s.worldIcon.GetElement( "CapturePointIcon_" + index )
-
-	local icons = GetCapturePointStatusIcon( index )
-	local player = GetLocalViewPlayer()
 	local team = player.GetTeam()
 	local panelTeam = panel.GetTeam()
-	local icon
+	local gameState = GetGameState()
 
-	if ( panelTeam == TEAM_UNASSIGNED )
+	panel.s.shownTeam = panelTeam
+
+	// the sites are marked from the prematch until the round is decided
+	local shown = panelTeam != TEAM_UNASSIGNED && !IsBigBrotherPanelExplosion() && ( team == TEAM_IMC || team == TEAM_MILITIA )
+	shown = shown && gameState >= eGameState.Prematch && gameState <= eGameState.SuddenDeath
+
+	if ( !shown )
 	{
-		icon = icons.neutral
+		panel.s.worldIcon.Hide()
+		panel.s.statusText.Hide()
+		panel.s.labelText.Hide()
+		return
 	}
-	else if ( team == panelTeam )
+
+	local icons = GetCapturePointStatusIcon( panel, index )
+	local icon
+	local color
+
+	if ( team == panelTeam )
 	{
 		icon = icons.friendly
-	}
-	else if ( team == GetOtherTeam( panelTeam ) )
-	{
-		icon = icons.enemy
-	}
-
-	capturePointIcon.SetImage( icon )
-
-	local progressBar =  panel.s.worldIcon.GetElement( "CapturePointIconBG_" + index )
-	local startTime = Time() - level.nv.bbHackStartTime
-	local endTime = level.nv.bbHackStartTime + 10
-	local playerTeam = player.GetTeam()
-	local color
-	if( playerTeam == level.nv.attackingTeam)
-	{
 		color = StringToColors( CAPTURE_POINT_COLOR_FRIENDLY )
 	}
 	else
 	{
+		icon = icons.enemy
 		color = StringToColors( CAPTURE_POINT_COLOR_ENEMY )
 	}
-	capturePointIcon.SetColor( color.r, color.g, color.b )
 
-	local curProgress = 0
-	local estimatedTime = EXPLO_TIME
-	local startHackingTime = level.nv.bbHackStartTime
-	if( startHackingTime != 0 )
+	if ( panelTeam != level.nv.attackingTeam )
 	{
-		local timePassed = Time() - startHackingTime
-		curProgress = timePassed / estimatedTime
-		estimatedTime = estimatedTime - timePassed
-		progressBar.SetBarProgressOverTime( curProgress, 1, estimatedTime )
-		progressBar.SetColor( color.r, color.g, color.b, color.a )
+		panel.s.inProgress = false
+		panel.s.progressBar.SetBarProgress( 0 )
 	}
 
-	
-	if ( panelTeam == TEAM_UNASSIGNED ) {
-		panel.s.worldIcon.Hide()
-		panel.s.statusText.Hide()
-		panel.s.labelText.Hide()
-	}
-	else {
-		panel.s.worldIcon.Show()
-		panel.s.statusText.Show()
-		panel.s.labelText.Show()
-	}
+	panel.s.worldIcon.GetElement( "CapturePointIcon_" + index ).SetImage( icon )
+	panel.s.progressBar.SetColor( color.r, color.g, color.b, color.a )
 
-	if ( CanUpdateVGUI( panel ) ) {
-		panel.s.VGUIFunc( panel )	// Update the panel vgui screen to match the state of the target(s)
-	}
-
+	panel.s.worldIcon.Show()
+	panel.s.statusText.Show()
+	panel.s.labelText.Show()
+	panel.s.labelText.SetText( GetBBPanelStatusText() )
 }
 
-function GetCapturePointStatusIcon( index )
+// The bomb at a panel was planted, or is gone: its fuse runs around the site's icon, and the bomb notice follows.
+function BBpanelChanged( panel )
 {
-	local letters = [ "a", "b", "c" ]
+	// a panel that is no bomb site of this match, or one whose icon is not made yet
+	if ( !( "progressBar" in panel.s ) )
+		return
+
+	if ( panel.GetBBPanelInProgress() )
+	{
+		if ( !panel.s.inProgress )
+		{
+			local player = GetLocalViewPlayer()
+			local color
+			if ( IsValid( player ) && player.GetTeam() == level.nv.attackingTeam )
+				color = StringToColors( CAPTURE_POINT_COLOR_FRIENDLY )
+			else
+				color = StringToColors( CAPTURE_POINT_COLOR_ENEMY )
+
+			local startHackingTime = panel.GetBBPanelStartHackingTime()
+			local estimatedTime = panel.GetBBPanelEstimatedHackingTime()
+
+			local curProgress = 0
+			if ( startHackingTime != 0 && estimatedTime > 0 )
+			{
+				local timePassed = Time() - startHackingTime
+				curProgress = timePassed / estimatedTime
+				estimatedTime = max( 0, estimatedTime - timePassed )
+			}
+
+			panel.s.progressBar.SetBarProgressOverTime( curProgress, 1, estimatedTime )
+			panel.s.progressBar.SetColor( color.r, color.g, color.b, color.a )
+			panel.s.inProgress = true
+		}
+	}
+	else
+	{
+		panel.s.inProgress = false
+		panel.s.progressBar.SetBarProgress( 0 )
+	}
+
+	UpdateBombHud()
+}
+
+function GetCapturePointStatusIcon( panel, index )
+{
+	local letter = [ "a", "b" ][ index ]
 	local table = {}
-	local letter = letters[ index ]
-	table.friendly <- "HUD/capture_point_status_round_blue_" + letter
-	table.neutral <- "HUD/capture_point_status_round_grey_" + letter
-	table.enemy <- "HUD/capture_point_status_round_orange_" + letter
+
+	if ( panel.GetTeam() == level.nv.attackingTeam ) // a bomb is planted here
+	{
+		table.friendly <- "HUD/capture_point_status_round_blue_hacked_" + letter
+		table.enemy <- "HUD/capture_point_status_round_orange_hacked_" + letter
+	}
+	else
+	{
+		table.friendly <- "HUD/capture_point_status_round_blue_" + letter
+		table.enemy <- "HUD/capture_point_status_round_orange_" + letter
+	}
+
 	return table
 }
 
-function SCB_BBUpdate( playerHandle )
+function GetBBPanelStatusText()
 {
-	foreach ( index, panel in file.controlPanels )
+	local attacking = GetLocalViewPlayer().GetTeam() == level.nv.attackingTeam
+
+	if ( IsBigBrotherPanelHacked() )
+		return attacking ? "#BB_PANEL_STATUS_HACK_DEFENCE" : "#BB_PANEL_STATUS_HACK_ATTACK"
+
+	return attacking ? "#BB_PANEL_STATUS_HACK" : "#BB_PANEL_STATUS_DEFENCE"
+}
+
+
+// ---- the bomb notice ----
+
+// The panel with a bomb ticking at it, null if there is none.
+function GetPanelWithBomb()
+{
+	foreach ( panel in file.controlPanels )
 	{
-		BigBrotherUpdatePanel( panel, index )
+		if ( IsValid( panel ) && panel.GetBBPanelInProgress() && panel.GetBBPanelStartHackingTime() != 0 )
+			return panel
 	}
 
-	if(!playerHandle)
+	return null
+}
+
+// Puts the bomb notice up when a bomb is ticking and takes it down when none is. Worked out from the panels' state, so it
+// is right for a player who joins with a bomb planted too.
+function UpdateBombHud()
+{
+	if ( file.bombHud == null )
 		return
 
-	local panelUser = GetEntityFromEncodedEHandle( playerHandle )
-	
-	local player = GetLocalViewPlayer()
-	if(!player)
-		return	
-	local msg
-	local subMsg
+	local panel = null
+	if ( GetGameState() == eGameState.Playing && !IsBigBrotherPanelExplosion() )
+		panel = GetPanelWithBomb()
 
-	local team = player.GetTeam()
-
-	if ( player == panelUser )
+	if ( panel == null )
 	{
-		if ( team != level.nv.attackingTeam )
-			return
-
-		msg = "#BB_YOU_LAUNCHED_VIRUS"
-		subMsg = "#BB_DEFEND_THE_PANEL"
-	}
-	else
-	{
-		if ( team == 0 )
+		if ( file.bombHudShownFor != null )
 		{
-			msg = "#BB_VIRUS_LAUNCHED"
-			subMsg = "#BB_CLOCK_TICKING"
+			file.bombHudShownFor = null
+			thread HideBombHud()
 		}
-		else if ( team == level.nv.attackingTeam )
-		{
-			msg = "#BB_TEAMMATE_LAUNCHED_VIRUS"
-			subMsg = "#BB_DEFEND_THE_PANEL"
-		}
-		else
-		{
-			msg = "#BB_VIRUS_LAUNCHED"
-			subMsg = "#BB_HACK_THE_PANEL"
-		}
+		return
 	}
 
-	local announcement = CAnnouncement( msg )
-	announcement.SetSubText( subMsg )
-	//announcement.SetTitleColor( [255, 190, 0] )
-	//announcement.SetOptionalTextArgsArray( optionalTextArgs )
-	//announcement.SetPurge( true )
-	//announcement.SetPriority( 100 )
-	//announcement.SetSoundAlias( "UI_InGame_LevelUp" )
-	//announcement.SetIcon( "HUD/quest/bg_circle" )
-	//announcement.SetIconText( "" + lvl )
-	AnnouncementFromClass( player, announcement )
-}
-Globalize( SCB_BBUpdate )
-
-function BBCreateCallback_TitanSoul( soul, isRecreate )
-{
-	local titan = soul.GetTitan()
-	if ( !IsAlive( titan ) )
+	local plantedTime = panel.GetBBPanelStartHackingTime()
+	if ( file.bombHudShownFor == plantedTime )
 		return
 
-	thread BBDisplayTitanIcon( soul, titan )
+	file.bombHudShownFor = plantedTime
+	thread ShowBombHud( panel, plantedTime + panel.GetBBPanelEstimatedHackingTime() )
 }
 
-function BBDisplayTitanIcon( soul, titan )
+function ShowBombHud( panel, explosionTime )
 {
-	local player = GetLocalViewPlayer()
+	level.ent.Signal( "BBBombHudChanged" )
+	level.ent.EndSignal( "BBBombHudChanged" )
 
-	// kill replay?
-	if ( titan.GetTeam() != player.GetTeam() )
+	local player = GetLocalClientPlayer()
+
+	// the round's clock shows the fuse now, no need for "round ends in"
+	if ( player.cv.hud.s.lastEventNotificationText == "#GAMEMODE_ROUND_END_IN_N_SECONDS" )
+		ClearEventNotification()
+
+	local attacking = GetLocalViewPlayer().GetTeam() == level.nv.attackingTeam
+
+	file.bombHudSiteLabel.SetText( file.bigBrotherPanelNames[ panel.GetName() ] == 0 ? "#BIG_BROTHER_PANEL_A" : "#BIG_BROTHER_PANEL_B" )
+	file.bombHudNotification.SetText( "#BB_VIRUS_LAUNCHED" )
+	file.bombHudSubNotification.SetText( attacking ? "#BB_DEFEND_THE_PANEL" : "#BB_HACK_THE_PANEL" )
+	file.bombHudNotification.SetColor( 255, 255, 255, 255 )
+
+	file.bombHudTimer.SetAutoText( "#HUDAUTOTEXT_PLAINCOUNTDOWNTIMEPRECISE", HATT_GAME_COUNTDOWN_SECONDS_MILLISECONDS, explosionTime )
+	if ( !file.bombHudTimer.IsAutoText() )
+		file.bombHudTimer.EnableAutoText()
+
+	file.bombHud.SetAlpha( 0 )
+	file.bombHud.Show()
+	file.bombHud.FadeOverTime( 255, 1.0 )
+
+	thread BombHudTimerColor( explosionTime )
+
+	wait 0.5
+
+	// the yellow flash behind the notice fades and leaves the text yellow
+	file.bombHudBG.FadeOverTime( 0, 3.0 )
+	file.bombHudNotification.ColorOverTime( 255, 246, 0, 255, 1.5 )
+
+	wait 1.5
+
+	// the notice blinks three times
+	for ( local i = 0; i < 6; i++ )
+	{
+		local alpha = i % 2 == 0 ? 0 : 255
+		file.bombHudNotification.FadeOverTime( alpha, 0.5 )
+		file.bombHudSubNotification.FadeOverTime( alpha, 0.5 )
+		wait 0.5
+	}
+}
+
+function BombHudTimerColor( explosionTime )
+{
+	level.ent.EndSignal( "BBBombHudChanged" )
+
+	file.bombHudTimer.SetColor( 255, 255, 255, 255 )
+
+	local flashStart = explosionTime - BB_TIMER_FLASH_TIME
+	if ( flashStart > Time() )
+		wait flashStart - Time()
+
+	while ( Time() < explosionTime )
+	{
+		file.bombHudTimer.ColorOverTime( 255, 0, 0, 255, 0.5 )
+		wait 0.5
+		file.bombHudTimer.ColorOverTime( 255, 255, 0, 255, 0.5 )
+		wait 0.5
+	}
+}
+
+function HideBombHud()
+{
+	level.ent.Signal( "BBBombHudChanged" )
+	level.ent.EndSignal( "BBBombHudChanged" )
+
+	if ( file.bombHudTimer.IsAutoText() )
+		file.bombHudTimer.DisableAutoText()
+
+	file.bombHud.FadeOverTime( 0, 1.5 )
+
+	wait 1.5
+
+	file.bombHud.Hide()
+}
+
+function SCB_BBAttackerHacks( playerHandle )
+{
+	UpdateBBPanels()
+}
+
+function SCB_BBDefenderHacks( playerHandle )
+{
+	UpdateBBPanels()
+}
+
+
+// ---- "your teammate is planting the bomb" ----
+
+function SCB_BBPanelHackingStart()
+{
+	if ( file.isPanelHackingStart )
 		return
 
-	if ( IsWatchingKillReplay() )
-		return
+	thread AnnouncementHackingStart()
+}
 
-	player.cv.BBTitanIcon.Hide()
+function SCB_BBPanelHackingEnd()
+{
+	file.isPanelHackingStart = false
+}
 
-	soul.EndSignal( "OnDestroy" )
-	player.EndSignal( "OnDestroy" )
+function AnnouncementHackingStart()
+{
+	file.isPanelHackingStart = true
 
-	for ( ;; )
+	local text = [
+		"#BB_TEAMMATE_LAUNCHING_VIRUS1",
+		"#BB_TEAMMATE_LAUNCHING_VIRUS2",
+		"#BB_TEAMMATE_LAUNCHING_VIRUS3",
+		"#BB_TEAMMATE_LAUNCHING_VIRUS4",
+	]
+
+	local notification = file.plantingNotification
+	local index = 0
+
+	notification.SetText( text[ index ] )
+	notification.Show()
+	notification.SetAlpha( 0 )
+	notification.FadeOverTime( 255, 1.0 )
+
+	while ( file.isPanelHackingStart )
 	{
-		local titan = soul.GetTitan()
-		if ( !IsAlive( titan ) )
-			return
-		waitthread DrawTitanIconUntilStop( player, titan )
-		player.cv.BBTitanIcon.Hide()
-		wait 1 // due to soul related bug
+		wait 0.5
+
+		index = ( index + 1 ) % text.len()
+		notification.SetText( text[ index ] )
 	}
+
+	notification.FadeOverTime( 0, 1.0 )
+
+	wait 1.0
+
+	// a new hack may have begun while it faded
+	if ( !file.isPanelHackingStart )
+		notification.Hide()
 }
 
-function DrawTitanIconUntilStop( player, titan )
+
+// ---- the explosion, seen from outside ----
+
+function SCB_BBExplosion( originX, originY, originZ, angleX, angleY, angleZ )
 {
-	player.EndSignal( "SettingsChanged" )
-	titan.EndSignal( "OnDestroy" )
-	titan.EndSignal( "OnDeath" )
-
-	if ( player == titan )
-		WaitForever()
-
-	player.cv.BBTitanIcon.SetEntityOverhead( titan, Vector( 0, 0, 16 ), 0.5, 0.5 )
-	player.cv.BBTitanIcon.Show()
-	WaitForever()
+	EnableFreeCamMode( originX, originY, originZ, angleX, angleY, angleZ )
+	SetCrosshairPriorityState( crosshairPriorityLevel.FREECAM, CROSSHAIR_STATE_HIDE_ALL )
 }
 
-function SCB_BBVdu( panelEHandle, execute )
+function SCB_BBPreMatchStart()
 {
-	local panel = GetEntityFromEncodedEHandle( panelEHandle )
+	DisableFreeCamMode()
+	ClearCrosshairPriority( crosshairPriorityLevel.FREECAM )
 
-	switch ( execute )
+	file.isPanelHackingStart = false
+
+	UpdatePlayerStatusCounts()
+	UpdateBBPanels()
+}
+
+
+// ---- announcements ----
+
+// The server asks for this as a round's prematch begins and again as the round starts (ServerCallback_GameModeAnnouncement).
+// Prematch of the first round and of the first round after the sides switch: the mode, what the local player's team has to
+// do and how many rounds win the match. Round start: the round's number and what the team has to do.
+function BB_GameModeAnnouncement()
+{
+	local player = GetLocalClientPlayer()
+	local attacking = player.GetTeam() == level.nv.attackingTeam
+	local goal = attacking ? "#GAMEMODE_BIG_BROTHER_ATTACK" : "#GAMEMODE_BIG_BROTHER_DEFEND"
+
+	switch ( GetGameState() )
 	{
-		case 1:
-			thread DisplayVDUHacking( panel )
+		case eGameState.Prematch:
+			local roundsPlayed = GetRoundsPlayed()
+			if ( roundsPlayed != 0 && !( HasSwitchedSides() && roundsPlayed == level.nv.switchedSides ) )
+				return
+
+			local announcement = CAnnouncement( GAMETYPE_TEXT[ BIG_BROTHER ] )
+			announcement.SetIcon( GAMETYPE_ICON[ BIG_BROTHER ] )
+			announcement.SetSubText( goal )
+			announcement.SetSubText2( "#GAMEMODE_ROUND_WIN_CONDITION", GetRoundScoreLimit_FromPlaylist() )
+			announcement.SetDuration( 3.0 )
+			AnnouncementFromClass( player, announcement )
 			break
 
-		case 0:
-			panel.Signal( "Stop_VDU" )
+		case eGameState.Playing:
+			local limit = GetRoundScoreLimit_FromPlaylist()
+			local announcement
+
+			// both teams are one round from the match
+			if ( GameRules.GetTeamScore( TEAM_IMC ) == limit - 1 && GameRules.GetTeamScore( TEAM_MILITIA ) == limit - 1 )
+			{
+				announcement = CAnnouncement( "#GAMEMODE_FINAL_ROUND" )
+			}
+			else
+			{
+				announcement = CAnnouncement( "#GAMEMODE_CURRENT_ROUND" )
+				announcement.SetOptionalTextArgsArray( [ GetRoundsPlayed() + 1 ] )
+			}
+
+			announcement.SetSubText( goal )
+			announcement.SetDuration( BB_ROUND_ANNOUNCEMENT_TIME )
+			AnnouncementFromClass( player, announcement )
 			break
 	}
-}
-Globalize( SCB_BBVdu )
 
-function DisplayVDUHacking( panel )
-{
-	if ( IsLockedVDU() )
-		return
-
-	OnThreadEnd(
-		function() : (  )
-		{
-			HideVDU()
-			UnlockVDU()
-		}
-	)
-
-	local player = GetLocalViewPlayer()
-
-	panel.EndSignal( "Stop_VDU" )
-	player.EndSignal( "OnDestroy" )
-	panel.EndSignal( "OnDestroy" )
-
-	LockVDU()
-
-	level.camera.SetFOV( 100 )
-	level.camera.SetOrigin( panel.s.scanOrigin )
-	level.camera.SetAngles( panel.s.scanAngles )
-
-	SetNextVDUWideScreen( player )
-	ShowVDU()
-
-//	local cameraDir = RandomInt( 2 )
-//	local cameraSpeed = 5
-//	local moveTime = Time()
-
-	// failsafe, longer than the current max hack time
-	local endTime = Time() + 10
-	local min = panel.s.min
-	local max = panel.s.max
-
-	local scanAngles = panel.s.scanAngles
-	//local ranges = GetPanelRangesForPosition( panel.s.scanOrigin, panel.s.scanAngles )
-	//panel.s.min = ranges.min
-	//panel.s.max = ranges.max
-
-	for ( ;; )
-	{
-		if ( Time() >= endTime )
-			break
-
-		local dif = sin( Time() * 1.5 )
-		local result = Graph( dif, -1.0, 1.0, min, max )
-		local angles = scanAngles.AnglesCompose( Vector( 0, result, 0 ) )
-		level.camera.SetAngles( angles )
-		wait 0
-	}
-}
-
-function GetPanelRanges( panel )
-{
-	local origin = panel.GetOrigin()
-	origin.z += 80
-	local angles = panel.GetAngles()
-
-	//angles = angles.AnglesCompose( Vector(0,180,0) )
-	local ranges = GetPanelRangesForPosition( origin, angles )
-
-	panel.s.scanOrigin <- origin
-	panel.s.scanAngles <- angles
-
-	panel.s.min <- ranges.min
-	panel.s.max <- ranges.max
-}
-
-function GetPanelRangesForPosition( origin, angles )
-{
-	local max = 120
-	local iterator = 3
-
-	local positiveMax = 0
-	for ( local i = 0; i <= max; i += iterator )
-	{
-		if ( PanelTraceBlocked( origin, angles, i ) )
-			break
-		positiveMax = i
-	}
-
-	local positiveMin = 0
-	for ( local i = 0; i >= -max; i -= iterator )
-	{
-		if ( PanelTraceBlocked( origin, angles, i ) )
-			break
-		positiveMin = i
-	}
-
-	local padding = 45
-	positiveMin += padding
-	positiveMax -= padding
-
-	if ( positiveMin > positiveMax )
-	{
-		local average = positiveMin + positiveMax
-		average *= 0.5
-
-		positiveMin = average
-		positiveMax = average
-	}
-
-	return { min = positiveMin, max = positiveMax }
-}
-
-function PanelTraceBlocked( origin, angles, yaw )
-{
-	local anglesCopy = angles.AnglesCompose( Vector( 0, yaw, 0 ) )
-	local forward = anglesCopy.AnglesToForward()
-	local result = TraceLine( origin, origin + forward * 300, null, TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
-	local hit = result.fraction < 0.9
-	//thread DisplayTraceResults( origin, result.endPos, hit )
-	return hit
-}
-
-function DisplayTraceResults( origin, end, hit )
-{
-	wait 0.1
-	if ( hit )
-		DebugDrawLine( origin, end, 255, 0, 0, true, 10 )
-	else
-		DebugDrawLine( origin, end, 0, 255, 0, true, 10 )
-}
-
-// THIS SECTION DRAWS ON THE COCKPIT
-
-function OnHardpointCockpitCreated( cockpit, panel, scoreGroup )
-{
-	thread CapturePointUpdateCockpitThread( cockpit )
-}
-
-function CapturePointUpdateCockpitThread( cockpit )
-{
-	local player = GetLocalViewPlayer()
-	if ( cockpit != player.GetCockpit() )
-		return
-
-	player.EndSignal( "OnDestroy" )
-	cockpit.EndSignal( "OnDestroy" )
-
-	for ( ;; )
-	{
-		level.ent.WaitSignal( CAPTURE_POINT_UI_UPDATE )
-		UpdateHardpointVisibility()
-	}
+	if ( level.hasMatchLossProtection )
+		delaythread( 2.0 ) SetTimedEventNotification( 6.0, "#LATE_JOIN_NO_LOSS" )
 }

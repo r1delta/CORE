@@ -44,6 +44,8 @@ function main()
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_FLAG_RETURN )
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_FLAG_CAPTURE )
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_VICTORY_CONTRIBUTION )
+	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_BOMB_PLANTED )
+	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_BOMB_DEFUSED )
 }
 
 function InitMenu()
@@ -306,6 +308,23 @@ function ShowScoreboard()
 		scoreboardValueNames.append( { var = "score_kills", highlight = false } )
 		scoreboardValueNames.append( { var = "score_deaths", highlight = false } )
 		scoreboardValueNames.append( { var = "score_titanKills", highlight = true } )
+	}
+	else if ( storedModeString == BIG_BROTHER )
+	{
+		// added RIGHT to LEFT
+		ShowScoreboardColumn( 6, "deaths" )
+		ShowScoreboardColumn( 5, "titanKills" )
+		ShowScoreboardColumn( 4, "pilotKills", true )
+		ShowScoreboardColumn( 3, "bombsDefused", true )
+		ShowScoreboardColumn( 2, "bombsPlanted", true )
+		ShowScoreboardColumn( 1, null )
+		ShowScoreboardColumn( 0, null )
+
+		scoreboardValueNames.append( { var = "score_deaths", highlight = false } )
+		scoreboardValueNames.append( { var = "score_titanKills", highlight = false } )
+		scoreboardValueNames.append( { var = "score_kills", highlight = true } )
+		scoreboardValueNames.append( { var = "score_defense", highlight = true } )
+		scoreboardValueNames.append( { var = "score_assault", highlight = true } )
 	}
 	else if ( storedModeString == SCAVENGER )
 	{
@@ -716,6 +735,16 @@ function ShowScoreboardColumn( index, varType, highlight = false )
 		case "score_generic":
 			descLabel.SetText( "#SCOREBOARD_SCORE" )
 			image = SCOREBOARD_MATERIAL_FLAG_CAPTURE
+			break
+
+		case "bombsPlanted":
+			descLabel.SetText( "#SCOREBOARD_BOMBS_PLANTED" )
+			image = SCOREBOARD_MATERIAL_BOMB_PLANTED
+			break
+
+		case "bombsDefused":
+			descLabel.SetText( "#SCOREBOARD_BOMBS_DEFUSED" )
+			image = SCOREBOARD_MATERIAL_BOMB_DEFUSED
 			break
 
 		default:

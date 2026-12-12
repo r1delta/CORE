@@ -1,0 +1,6 @@
+Basic
+{
+	$basetexture		"ui/menu/scoreboard/sb_icon_bomb_defused"
+	$translucent		1
+	$vertexalpha		1
+}

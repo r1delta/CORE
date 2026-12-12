@@ -34,6 +34,9 @@ function main()
 	file.values[ GUN_GAME ]				<- { par = 200.0, deathPenalty = 25, pointsPerAssault = 100, result = "winner" }	// weapon levels
 	file.values[ FIRETEAM ]				<- { par = 7.0,   deathPenalty = 3, result = "placement" }	// attrition points, as Attrition
 	file.values[ WINGMAN_FFA ]			<- { par = 200.0, deathPenalty = 40, result = "placement" }	// pilot kills 100, assists 50
+	// One life a round. A round of a top player: about a minute and a half of play with one or two pilot kills, a bomb
+	// planted (150) every few rounds and a bomb defused (400) now and then
+	file.values[ BIG_BROTHER ]			<- { par = 140.0, deathPenalty = 60 }	// bombs planted and defused, pilot kills 100, assists 50
 }
 
 function GetRankedModeValues()

@@ -425,6 +425,31 @@
 		"resfile"		"scripts/screens/vgui_control_panel_generic.res"
 	}
 
+	// Defuse: the three screens of a bomb site's panel (client/objects/cl_bigbrother_panel.nut)
+	"bigbrother_panel_generic_screen"
+	{
+		"type"			"vgui_screen_panel"
+		"pixelswide"	162
+		"pixelshigh"	122
+		"resfile"		"scripts/screens/vgui_bigbrother_panel_generic.res"
+	}
+
+	"bigbrother_panel_generic_screen2"
+	{
+		"type"			"vgui_screen_panel"
+		"pixelswide"	162
+		"pixelshigh"	122
+		"resfile"		"scripts/screens/vgui_bigbrother_panel_generic2.res"
+	}
+
+	"bigbrother_panel_generic_screen3"
+	{
+		"type"			"vgui_screen_panel"
+		"pixelswide"	162
+		"pixelshigh"	122
+		"resfile"		"scripts/screens/vgui_bigbrother_panel_generic3.res"
+	}
+
 	"control_panel_heavy_turret"
 	{
 		"type"			"vgui_screen_panel"

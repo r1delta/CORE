@@ -986,8 +986,8 @@ function PostDeathThread( player, damageInfo )
 
 	local beforeTime = GetKillReplayBeforeTime( player, methodOfDeath )
 
-	// killreplay kill replay / 빅브라더패널 폭파로 인한 사망시 리플레이 안함.
-	if ( !player.s.wantsRespawn )
+	// no kill replay of a death in the bomb's explosion (Defuse)
+	if ( !player.s.wantsRespawn && damageSource != eDamageSourceId.bbpanel_explosion )
 	{
 		if ( Replay_IsEnabled() && shouldDoReplay )
 		{
