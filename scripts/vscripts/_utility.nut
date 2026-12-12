@@ -3239,7 +3239,8 @@ function CreateExplosion( origin, magnitude, magnitudeHeavyArmor, innerRadius, o
 	return env_explosion
 }
 
-function RadiusDamage( origin, titanDamage, nonTitanDamage, radiusFalloffMax, radiusFullDamage, owner, damageSourceID, aliveOnly, selfDamage, team, scriptFlags )
+// throughWalls: the damage reaches everything in the radius, cover or not (the bomb of Defuse)
+function RadiusDamage( origin, titanDamage, nonTitanDamage, radiusFalloffMax, radiusFullDamage, owner, damageSourceID, aliveOnly, selfDamage, team, scriptFlags, throughWalls = false )
 {
 	// Repeatable
 	// No Fireball
@@ -3256,6 +3257,8 @@ function RadiusDamage( origin, titanDamage, nonTitanDamage, radiusFalloffMax, ra
 		flags = flags | SF_ENVEXPLOSION_ALIVE_ONLY
 	if ( !selfDamage )
 		flags = flags | SF_ENVEXPLOSION_NO_DAMAGEOWNER
+	if ( throughWalls )
+		flags = flags | SF_ENVEXPLOSION_MASK_NONBRUSH
 
 	local env_explosion = CreateEntity( "env_explosion" )
 

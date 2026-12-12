@@ -306,14 +306,17 @@ if ( IsClient() )
 	GameMode_AddClientScript( EXFILTRATION, "client/cl_exfiltration" )
 	//GameMode_SetDefaultScoreLimits( EXFILTRATION, 125, 0 )
 
+	// Defuse, Titanfall Online's Demolition: the attackers plant a bomb at one of two sites, the defenders stop them or
+	// defuse it. Round based with one life per round. Its scripts are included by game mode in _mapspawn_mp.nut and
+	// _cl_mapspawn.nut; the round limits are the playlist vars BB_roundscorelimit and BB_roundtimelimit.
 	GameMode_Create( BIG_BROTHER )
 	GameMode_SetName( BIG_BROTHER, "#GAMEMODE_BIG_BROTHER" )
-	GameMode_SetGameModeAnnouncement( BIG_BROTHER, "GameModeAnnounce_TDM" )
 	GameMode_SetDesc( BIG_BROTHER, "#GAMEMODE_BIG_BROTHER_HINT" )
-	GameMode_SetIcon( BIG_BROTHER, "../ui/menu/playlist/tdm" ) //Need own icon
-	GameMode_AddServerScript( BIG_BROTHER, "mp/big_brother" )
-	GameMode_AddClientScript( BIG_BROTHER, "client/cl_big_brother" )
-	//GameMode_SetDefaultScoreLimits( BIG_BROTHER, 125, 0 )
+	GameMode_SetAttackDesc( BIG_BROTHER, "#GAMEMODE_BIG_BROTHER_ATTACK" )
+	GameMode_SetDefendDesc( BIG_BROTHER, "#GAMEMODE_BIG_BROTHER_DEFEND" )
+	GameMode_SetIcon( BIG_BROTHER, "../ui/menu/playlist/classic" )
+	GameMode_SetDefaultScoreLimits( BIG_BROTHER, 0, 4 )
+	GameMode_SetDefaultTimeLimits( BIG_BROTHER, 0, 4 )
 
 	GameMode_Create( UPLINK )
 	GameMode_SetName( UPLINK, "#GAMEMODE_UPLINK" )
@@ -731,6 +734,10 @@ const POINTVALUE_COOP_SURVIVOR						= 100
 // Control Panel events
 const POINTVALUE_CONTROL_PANEL_ACTIVATE				= 100
 const POINTVALUE_CONTROL_PANEL_ACTIVATE_LIGHT		= 50 //Hacking a light turret ( since they generally tend to come in bunches )
+
+// Defuse (BIG_BROTHER) events
+const POINTVALUE_BOMB_PLANT							= 150
+const POINTVALUE_BOMB_DEFUSE						= 400		// rarer than a plant, and it wins the round
 
 const POINTVALUE_FIRST_TITANFALL					= 100
 const POINTVALUE_CALLED_IN_TITAN					= 25

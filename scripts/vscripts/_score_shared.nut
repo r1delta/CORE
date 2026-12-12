@@ -1094,6 +1094,19 @@ function InitScoreEvents()
 	event.SetXPType( XP_TYPE.SPECIAL )
 	event.SetType( scoreEventType.GAMEMODE )
 
+	// Defuse (BIG_BROTHER) scoring events
+	event = cScoreEvent( "BombPlanted" )
+	event.SetPointValue( POINTVALUE_BOMB_PLANT )
+	event.SetSplashText( "#SCORE_EVENT_BOMB_PLANTED" )
+	event.SetXPType( XP_TYPE.HACKING )
+	event.SetType( scoreEventType.GAMEMODE )
+
+	event = cScoreEvent( "BombDefused" )
+	event.SetPointValue( POINTVALUE_BOMB_DEFUSE )
+	event.SetSplashText( "#SCORE_EVENT_BOMB_DEFUSED" )
+	event.SetXPType( XP_TYPE.HACKING )
+	event.SetType( scoreEventType.GAMEMODE )
+
 	//  Control Panel scoring events
 	event = cScoreEvent( "ControlPanelHeavyTurretActivate" )
 	event.SetPointValue( POINTVALUE_CONTROL_PANEL_ACTIVATE )

@@ -228,6 +228,7 @@ enum crosshairPriorityLevel
 	MENU,
 	PREMATCH,
 	TITANHUD,
+	FREECAM,	// Defuse: everyone watches the bomb go off from outside
 	DEFAULT
 }
 
@@ -1117,6 +1118,8 @@ enum eRankedContributionType
 	MarkedTargetKilled
 	MarkedEscort
 	LTS_PILOT_KILL
+	BombPlanted
+	BombDefused
 	TOTAL
 }
 
@@ -1722,7 +1725,8 @@ enum ePrivateMatchModes
 	survival,
 	fireteam,
 	wffa,
-	survival_trios	// the playlist SURVIVAL_TRIOS, game mode SURVIVAL (GetGameModeOfPrivateMatchMode)
+	survival_trios,	// the playlist SURVIVAL_TRIOS, game mode SURVIVAL (GetGameModeOfPrivateMatchMode)
+	bb				// Defuse (BIG_BROTHER)
 }
 
 
@@ -1887,6 +1891,8 @@ const SCOREBOARD_MATERIAL_FLAG_RETURN = "../ui/menu/scoreboard/sb_icon_flag_retu
 const SCOREBOARD_MATERIAL_FLAG_CAPTURE = "../ui/menu/scoreboard/sb_icon_flag_capture"
 const SCOREBOARD_MATERIAL_MARKED_FOR_DEATH_TARGET_KILLS = "../ui/menu/scoreboard/sb_icon_marked_for_death"
 const SCOREBOARD_MATERIAL_VICTORY_CONTRIBUTION = "../ui/menu/scoreboard/sb_icon_victory_contribution"
+const SCOREBOARD_MATERIAL_BOMB_PLANTED = "../ui/menu/scoreboard/sb_icon_bomb_planted"
+const SCOREBOARD_MATERIAL_BOMB_DEFUSED = "../ui/menu/scoreboard/sb_icon_bomb_defused"
 
 const SCOREBOARD_MATERIAL_PROMO = "../ui/menu/rank_icons/promo"
 
@@ -2313,6 +2319,16 @@ pmSettingsMap["pm_score_limit"]["wlts"] <- [
 	9,
 ]
 pmSettingsMap["pm_score_limit"]["lf"] <- [
+	2,
+	3,
+	4,
+	5,
+	6,
+	7,
+	8,
+	9,
+]
+pmSettingsMap["pm_score_limit"]["bb"] <- [
 	2,
 	3,
 	4,

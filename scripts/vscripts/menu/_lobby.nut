@@ -2258,14 +2258,14 @@ function ClientCommand_UpdatePrivateMatchSetting( player, ... )
 	switch ( pmVarName )
 	{
 		case "pm_score_limit":
-			if ( gameMode == "lts" || gameMode == "lf" )
+			if ( gameMode == "lts" || gameMode == "lf" || gameMode == "bb" )
 				SetPlaylistVarOverride( gameMode + "_roundscorelimit", "" + pmSettingsMap["pm_score_limit"][gameMode][pmVarVal.tointeger()] )
 			else
 				SetPlaylistVarOverride( gameMode + "_scorelimit", "" + pmSettingsMap["pm_score_limit"][gameMode][pmVarVal.tointeger()] )
 			break
 
 		case "pm_time_limit":
-			if ( gameMode == "lts" || gameMode == "lf" )
+			if ( gameMode == "lts" || gameMode == "lf" || gameMode == "bb" )
 				SetPlaylistVarOverride( gameMode + "_roundtimelimit", "" + pmVarVal.tointeger() )
 			else
 				SetPlaylistVarOverride( gameMode + "_timelimit", "" + pmVarVal.tointeger() )
@@ -2477,7 +2477,9 @@ function UpdatePrivateMatchMapIfUnavailable()
 		// A converted Titanfall 2 map is also unavailable in a mode Titanfall 2 does not have it in
 		if ( !ServerHasDLCMapGroupEnabled( dlcGroup ) || ( modeName != null && !MapSupportsMode( mapName, modeName ) ) )
 		{
-			level.ui.privatematch_map = getconsttable().ePrivateMatchMaps["mp_fracture"]
+			// Fracture has every mode but Defuse, which runs on Nest alone
+			local fallbackMap = modeName == BIG_BROTHER ? "mp_nest2" : "mp_fracture"
+			level.ui.privatematch_map = getconsttable().ePrivateMatchMaps[ fallbackMap ]
 			UpdatePrivateMatchReadyStatus( true )
 		}
 	}

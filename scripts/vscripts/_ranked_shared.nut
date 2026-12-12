@@ -58,6 +58,7 @@ function main()
 	level.rankedInitFuncs[ GUN_GAME ]			 	<- null
 	level.rankedInitFuncs[ FIRETEAM ]			 	<- null
 	level.rankedInitFuncs[ WINGMAN_FFA ]		 	<- null
+	level.rankedInitFuncs[ BIG_BROTHER ]		 	<- null
 
 	IncludeFile( "_ranked_gems" )
 
@@ -342,6 +343,9 @@ function RankedWinLossPercent( gamemode )
 		case WINGMAN_FFA:
 			return GetCurrentPlaylistVarFloat( "ranked_wlpct_wffa", 0.10 )
 
+		case BIG_BROTHER:
+			return GetCurrentPlaylistVarFloat( "ranked_wlpct_bb", 0.15 )
+
 		default:
 			return GetCurrentPlaylistVarFloat( "ranked_wlpct_def", 0.10 )
 	}
@@ -574,6 +578,40 @@ function CreateContributionMappingForGamemode( gamemode )
 
 				hint = "#RANKED_ANNOUNCE_GUN_GAME"
 			}
+
+		case BIG_BROTHER:
+			local table = {
+				mapping =
+				[
+					eRankedContributionType.BombPlanted			// from score name mapping
+					eRankedContributionType.BombDefused			// from score name mapping
+
+					eRankedContributionType.TDM_PILOT_KILLS		// from xpTypes mapping
+					eRankedContributionType.TDM_PILOT_ASSISTS	// from xpTypes mapping
+					eRankedContributionType.LOSS_PILOT_DEATH	// manually credited in _ranked_gamemodes
+				]
+
+				// Leagues_OnScoreEvent adds ranked points for these events
+				scoreNames =
+				{
+					BombPlanted 		= eRankedContributionType.BombPlanted
+					BombDefused 		= eRankedContributionType.BombDefused
+				}
+
+				hint = "#RANKED_ANNOUNCE_DEFUSE"
+			}
+
+			if ( !IsLobby() )
+			{
+				// lobby doesn't know about xp types and doesn't need to, yet
+				table.xpTypes <- {}
+
+				// Leagues_OnScoreEvent adds ranked points for these events
+				table.xpTypes[ XP_TYPE.PILOT_KILL ] 	<- eRankedContributionType.TDM_PILOT_KILLS
+				table.xpTypes[ XP_TYPE.PILOT_ASSIST ] 	<- eRankedContributionType.TDM_PILOT_ASSISTS
+			}
+
+			return table
 
 		default:
 			Assert( 0, "Unhandled gamemode " + gamemode )

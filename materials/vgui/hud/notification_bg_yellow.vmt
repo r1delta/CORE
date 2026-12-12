@@ -1,0 +1,11 @@
+// v1.01
+//This file is auto-generated from reVaMpT. Edit at your own risk.
+"Basic"
+{
+	"$surfaceprop" "default"
+	"$basetexture" "vgui\HUD\notification_bg_yellow"
+	"$translucent" "1"
+	"$vertexcolor" "1"
+ 	"$vertexalpha" "1"
+
+}

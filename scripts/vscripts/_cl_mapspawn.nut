@@ -684,6 +684,8 @@ function IncludeGameModeClientScripts()
 
 		case BIG_BROTHER:
 			IncludeFile( "client/cl_big_brother" )
+			IncludeFile( "client/objects/cl_bigbrother_panel" )
+			IncludeFile( "client/cl_ai_turret_bb" )
 			break
 
 		case "heist":

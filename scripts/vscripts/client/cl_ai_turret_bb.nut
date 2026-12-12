@@ -11,6 +11,18 @@ function main()
 
 	AddCreateCallback( "npc_turret_mega_bb", CreateCallback_BBTurret )
 
+	// A bomb site's turret is linked to the site's panel, which has screens of its own: the stock handling of a turret's
+	// control panel (TurretPanelChanged in cl_ai_turret.nut puts a turret screen on it) is not for these turrets.
+	file.stockTurretPanelChanged <- getroottable().ClientCodeCallback_TurretPanelChanged
+	getroottable().ClientCodeCallback_TurretPanelChanged = BBTurretPanelChanged
+}
+
+function BBTurretPanelChanged( turret )
+{
+	if ( IsValid( turret ) && turret.GetSignifierName() == "npc_turret_mega_bb" )
+		return
+
+	file.stockTurretPanelChanged.call( getroottable(), turret )
 }
 
 function CreateCallback_BBTurret( turret, isRecreate )
