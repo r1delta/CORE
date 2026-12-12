@@ -580,7 +580,8 @@ function GameStateThink_WaitingForPlayers( player )
 		player.cv.waitingForPlayersDesc.SetText( "#HUD_WAITING_FOR_PLAYERS", connectedCount, expectedPlayers, timeRemaining )
 		player.cv.waitingForPlayersDesc.Show()
 
-		if ( player.cv.lastTimeRemaining && timeRemaining != player.cv.lastTimeRemaining )
+		// ticks for the last 10 seconds, as the lobby's countdown does (menu/_lobby.nut): Survival's can take two minutes
+		if ( timeRemaining <= 10 && player.cv.lastTimeRemaining && timeRemaining != player.cv.lastTimeRemaining )
 			EmitSoundOnEntity( player, WAITING_FOR_PLAYERS_COUNTDOWN_SOUND )
 
 		player.cv.lastTimeRemaining = timeRemaining

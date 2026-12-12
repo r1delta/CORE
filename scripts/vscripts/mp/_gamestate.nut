@@ -1055,6 +1055,10 @@ function DoneWaitingForPlayers()
 	if ( GetDeveloperLevel() == 1 || ( IsAnyPlayerMMDebug() ) )
 		return true
 
+	// Survival with the closing ring waits its own way: the ring is sized for the players who are in when the match starts
+	if ( GameRules.GetGameMode() == SURVIVAL && level.pointsOfInterest && !GetConVarBool( "delta_skip_waiting_for_players" ) )
+		return SurvivalRing_DoneWaitingForPlayers( connectedPlayersCount )
+
 	// wait for one player to connect
 	if ( connectedPlayersCount < 1 )
 			return false

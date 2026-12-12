@@ -81,6 +81,7 @@ function main()
 	AddCallback_OnPlayerKilled( PlayerOnDeath )
 	AddCallback_OnPlayerRespawned( PlayerOnRespawn )
 	AddCallback_GameStateEnter( eGameState.Playing, SpawnAITitan )
+	AddCallback_GameStateEnter( eGameState.Prematch, Survival_SetupRing )
 	AddCallback_GameStateEnter( eGameState.Playing, Survival_StartRing )
 	AddCallback_GameStateEnter( eGameState.WinnerDetermined, SurvivalRing_Clear )
 	AddCallback_OnClientConnected( OnPlayerConnected )
@@ -166,11 +167,32 @@ function StartSurvival()
 		thread SurvivalShouldRunEvac( 60*10, 60*3 + 10, 2 )
 }
 
-// The closing ring (mp/_survival_ring.nut), on a map that lists its points of interest
+// The closing ring (mp/_survival_ring.nut), on a map that lists its points of interest. It is set up once, as the match
+// leaves the waiting for players and before the teams get their starts, sized for the survivor teams then: the ones with
+// players, and no fewer than the players the server knows of fill, with the ones who are still loading the map.
+function Survival_SetupRing()
+{
+	if ( !level.pointsOfInterest || level.survivalRingStartPOIs != null )
+		return
+
+	local teams = {}
+	foreach ( player in GetPlayerArray() )
+	{
+		if ( IsSurvivalTeam( player.GetTeam() ) )
+			teams[ player.GetTeam() ] <- true
+	}
+	local knownPlayers = GetConnectingAndConnectedPlayerArray().len() + GetPendingClientsCount()
+	local knownTeams = ( knownPlayers + level.survivalTeamSize - 1 ) / level.survivalTeamSize
+	SurvivalRing_Setup( level.pointsOfInterest, max( teams.len(), knownTeams ) )
+}
+
 function Survival_StartRing()
 {
-	if ( level.pointsOfInterest )
-		SurvivalRing_Start( level.pointsOfInterest )
+	if ( !level.pointsOfInterest )
+		return
+
+	Survival_SetupRing()
+	SurvivalRing_Start()
 }
 
 function IsSurvivalTeam( team )
@@ -234,20 +256,22 @@ function Survival_FindStartSpawnPoint( player, spawnDataIndex )
 	return FindSpawnPoint( player, false, spawnDataIndex )
 }
 
-// A random point of interest for the team, among the ones with the fewest teams for their size: every point of interest
-// gets a team first, then the ones that take two (startTeams: Kings Canyon's biggest) their second, and only once all of
-// them are full a point of interest takes a team more, the ones with the fewest teams first. The team's anchor is the Pilot
-// spawn point of the point of interest nearest its center for the first team there, the one farthest from the other teams'
-// anchors for the next ones. False when no point of interest has Pilot spawn points.
+// A random point of interest inside the ring as it starts for the team, among the ones with the fewest teams for their size:
+// every point of interest gets a team first, then the ones that take two (startTeams: Kings Canyon's biggest) their second,
+// and only once all of them are full a point of interest takes a team more, the ones with the fewest teams first. The team's
+// anchor is the Pilot spawn point of the point of interest nearest its center for the first team there, the one farthest
+// from the other teams' anchors for the next ones. False when no point of interest has Pilot spawn points.
 function Survival_AssignStartPOI( team )
 {
+	Survival_SetupRing()
+
 	local teamCounts = {}
 	foreach ( start in level.survivalStartPOIs )
 		teamCounts[ start.poi ] <- ( start.poi in teamCounts ? teamCounts[ start.poi ] : 0 ) + 1
 
 	local bestKey = null
 	local bestPOIs = []
-	foreach ( poi in level.pointsOfInterest )
+	foreach ( poi in level.survivalRingStartPOIs )
 	{
 		if ( !Survival_GetPOISpawnpoints( poi ).len() )
 			continue

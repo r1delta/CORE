@@ -4,7 +4,8 @@
 // uses it, and goes away by itself after a minute.
 // A map that lists its points of interest with crate points (level.mapPointsOfInterest: Kings Canyon) has a group per point
 // of interest instead, each with as many crates out as teams start there (startTeams), and a life crate out for every
-// SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE players the playlist takes, at the points of interest's life crate points.
+// SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE players in the match, at the points of interest's life crate points. Crates are
+// only put inside the closing ring (mp/_survival_ring.nut), so fewer are out while it holds fewer points of interest.
 
 level.items 				<- {}		// spawn point index -> crate, null for a free point
 level.itemList				<- {}		// what a crate can hold
@@ -15,7 +16,6 @@ level.itemSpawnMax			<- 0		// weapon crates out at a time, set with the groups
 level.itemUsingGroup		<- []		// the group of each crate out
 
 level.lifeItemsOut 			<- []		// the life crates out
-level.lifeItemSpawnMax		<- 1		// life crates out at a time
 level.itemLifePoints		<- {}
 level.survivalTitanSkillLearned <- false	// a player has learned the Titanfall skill: SurvivalItem_PickItemIndex
 
@@ -40,7 +40,7 @@ const SURVIVAL_ITEM_DESTROY_TIME = 60
 const SURVIVAL_ITEM_LIFE_POINT_MAX = 12
 const SURVIVAL_ITEM_LIFE_DELAY = 90
 const SURVIVAL_ITEM_LIFE_DESTROY_TIME = 100
-const SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE = 16	// a map with points of interest: a life crate out for each of these players
+const SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE = 16	// a map with points of interest: a life crate out for each of these players in the match
 
 // The names the client knows the crates by, see client/cl_gamemode_survival_item.nut
 const SURVIVAL_ITEM_NAME = "survival_item"
@@ -470,10 +470,7 @@ function SetPOICratePoints( pois )
 		}
 	}
 
-	local maxPlayers = GetCurrentPlaylistVarInt( "max_players", 16 )
-	level.lifeItemSpawnMax = max( 1, ( maxPlayers + SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE - 1 ) / SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE )
-
-	printt( "Survival: " + itemIndex + " weapon crate points in " + groupIndex + " points of interest, " + level.itemSpawnMax + " weapon crates out at a time; " + lifeIndex + " life crate points, " + level.lifeItemSpawnMax + " out at a time" )
+	printt( "Survival: " + itemIndex + " weapon crate points in " + groupIndex + " points of interest, " + level.itemSpawnMax + " weapon crates out at a time; " + lifeIndex + " life crate points, one out for every " + SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE + " players" )
 }
 
 // mp_nexus
@@ -555,8 +552,8 @@ function InitItemSpawnGroup()
 	}
 }
 
-// Spawns crates in random groups with room for one (fewer crates out than their capacity) until level.itemSpawnMax
-// crates are out
+// Spawns crates in random groups with room for one (fewer crates out than their capacity, and a free point inside the ring)
+// until level.itemSpawnMax crates are out
 function SpawnItemInGroups()
 {
 	while ( level.itemUsingGroup.len() < level.itemSpawnMax )
@@ -568,7 +565,7 @@ function SpawnItemInGroups()
 		local Indexes = []
 		foreach ( GroupIndex, capacity in level.itemGroupCapacity )
 		{
-			if ( ( GroupIndex in crateCounts ? crateCounts[GroupIndex] : 0 ) < capacity )
+			if ( ( GroupIndex in crateCounts ? crateCounts[GroupIndex] : 0 ) < capacity && SurvivalItem_GetGroupFreePoints( GroupIndex ).len() )
 				Indexes.append( GroupIndex )
 		}
 		if ( !Indexes.len() )
@@ -578,35 +575,27 @@ function SpawnItemInGroups()
 	}
 }
 
-function SpawnItem_Group( GroupIndex )
+// The group's crate points without a crate that are inside the ring, SURVIVAL_RING_SPAWN_MARGIN from its edge (all its free
+// ones on a map without it). The ring can leave a group fewer points than its capacity: a group without one gets no crate,
+// a crate put where another one is would leave as many out and SpawnItemInGroups would never be done.
+function SurvivalItem_GetGroupFreePoints( GroupIndex )
 {
-	local FreePoints = []
+	local Points = []
 	foreach ( PointIndex in level.itemSpawnGroup[GroupIndex] )
 	{
-		if ( level.items[PointIndex] == null )
-			FreePoints.append( PointIndex )
+		if ( level.items[PointIndex] == null && SurvivalRing_IsInside( level.itemSpawnPoints[PointIndex].pos, SURVIVAL_RING_SPAWN_MARGIN ) )
+			Points.append( PointIndex )
 	}
+	return Points
+}
 
-	local SpawnPointsIndex = Random( FreePoints.len() ? FreePoints : level.itemSpawnGroup[GroupIndex] )
+// A crate at a random free point of the group, which has one (SpawnItemInGroups)
+function SpawnItem_Group( GroupIndex )
+{
+	local SpawnPointsIndex = Random( SurvivalItem_GetGroupFreePoints( GroupIndex ) )
 	local ItemSpawnPoint = level.itemSpawnPoints[SpawnPointsIndex]
 	local ItemIndex = SurvivalItem_PickItemIndex()
 	local ItemInfo = level.itemList[ItemIndex]
-
-	if ( level.items[SpawnPointsIndex] != null )
-	{
-		local FindIndex = level.items[SpawnPointsIndex].s.itemGroupIndex
-		for ( local i = 0; i < level.itemUsingGroup.len(); ++i )
-		{
-			if ( level.itemUsingGroup[i] == FindIndex )
-			{
-				level.itemUsingGroup.remove( i )
-				break
-			}
-		}
-
-		level.items[SpawnPointsIndex].Destroy()
-		level.items[SpawnPointsIndex] = null
-	}
 
 	level.items[SpawnPointsIndex] = CreateDropItem( ItemSpawnPoint.pos, ItemSpawnPoint.angles, ItemInfo.itemType, ItemInfo.itemName )
 	level.items[SpawnPointsIndex].s.index <- SpawnPointsIndex
@@ -736,10 +725,20 @@ function InitLifeSpawnPoints_Swampland()
 	] )
 }
 
-// Life crates at random free life crate points until level.lifeItemSpawnMax are out
+// Life crates out at a time: one, and on a map that lists its points of interest one for every
+// SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE players in the match
+function SurvivalItem_GetLifeItemMax()
+{
+	if ( !level.pointsOfInterest )
+		return 1
+
+	return max( 1, ( GetPlayerArray().len() + SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE - 1 ) / SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE )
+}
+
+// Life crates at random free life crate points inside the ring until SurvivalItem_GetLifeItemMax() are out
 function SpawnLifeItem()
 {
-	while ( level.lifeItemsOut.len() < level.lifeItemSpawnMax )
+	while ( level.lifeItemsOut.len() < SurvivalItem_GetLifeItemMax() )
 	{
 		local FreePoints = []
 		foreach ( PointIndex, point in level.itemLifePoints )
@@ -753,7 +752,7 @@ function SpawnLifeItem()
 					break
 				}
 			}
-			if ( !taken )
+			if ( !taken && SurvivalRing_IsInside( point.pos, SURVIVAL_RING_SPAWN_MARGIN ) )
 				FreePoints.append( PointIndex )
 		}
 		if ( !FreePoints.len() )
