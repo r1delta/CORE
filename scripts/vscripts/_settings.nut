@@ -39,7 +39,7 @@ GAMETYPE_ICON[ TEAM_DEATHMATCH ] 		<- "../ui/menu/playlist/tdm"
 GAMETYPE_ICON[ ELIMINATION ] 			<- "../ui/menu/playlist/classic"
 GAMETYPE_ICON[ ATDM ] 					<- "../ui/menu/playlist/classic"
 GAMETYPE_ICON[ ATTRITION ] 				<- "../ui/menu/playlist/at"
-GAMETYPE_ICON[ BIG_BROTHER ] 			<- "../ui/menu/playlist/classic"
+GAMETYPE_ICON[ BIG_BROTHER ] 			<- "../ui/menu/playlist/bb"
 GAMETYPE_ICON[ HEIST ] 					<- "../ui/menu/playlist/classic"
 GAMETYPE_ICON[ SCAVENGER ]	 			<- "../ui/menu/playlist/classic"
 GAMETYPE_ICON[ UPLINK ] 				<- "../ui/menu/playlist/classic"
@@ -314,7 +314,7 @@ if ( IsClient() )
 	GameMode_SetDesc( BIG_BROTHER, "#GAMEMODE_BIG_BROTHER_HINT" )
 	GameMode_SetAttackDesc( BIG_BROTHER, "#GAMEMODE_BIG_BROTHER_ATTACK" )
 	GameMode_SetDefendDesc( BIG_BROTHER, "#GAMEMODE_BIG_BROTHER_DEFEND" )
-	GameMode_SetIcon( BIG_BROTHER, "../ui/menu/playlist/classic" )
+	GameMode_SetIcon( BIG_BROTHER, "../ui/menu/playlist/bb" )
 	GameMode_SetDefaultScoreLimits( BIG_BROTHER, 0, 4 )
 	GameMode_SetDefaultTimeLimits( BIG_BROTHER, 0, 4 )
 

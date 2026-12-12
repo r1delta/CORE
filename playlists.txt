@@ -3116,7 +3116,7 @@
 "megaturret_kill_credit"	"30"
 "evac_dropship_kill_credit"	"60"
 "bc_stash_bonus_per_gen"	"6"
-"image"	"classic"
+"image"	"bb"
 "titan_core_build_time"	"200"
 "coins_earn_modifier"	"1.0"
 "shop_price_modifier"	"1.0"
