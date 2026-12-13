@@ -613,7 +613,7 @@ function PlayerOnRespawn( player )
 			if ( !player.IsBot() && PlayerData.tactical == null && !PlayerData.SkillMenuOpened )
 			{
 				PlayerData.SkillMenuOpened = true
-				Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu" )
+				Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 0 )
 			}
 
 			// the HUD of each teammate stops counting down to this player's respawn
@@ -1373,15 +1373,21 @@ function GetSkillCommandInt( arg )
 	return arg.tointeger()
 }
 
-// The scoreboard key of a survivor asks for the skill menu
+// The scoreboard key asks for the skill menu: a survivor's skills, or what a Spectre's two abilities do
 function ClientCommand_SurvivalSkillMenu( player, ... )
 {
+	if ( player.GetTeam() == TEAM_SPECTRE )
+	{
+		Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 1 )
+		return true
+	}
+
 	if ( !IsSurvivalTeam( player.GetTeam() ) )
 		return true
 
 	InitPlayerDatas( player )
 	SendSkillState( player )
-	Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu" )
+	Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 0 )
 	return true
 }
 

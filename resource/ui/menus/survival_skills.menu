@@ -1,7 +1,7 @@
 resource/ui/menus/survival_skills.menu
 {
-	// Survival tech tree (ui/menu_survival_skills.nut). The left of the panel holds either the tech type picker or
-	// the tree of skill buttons; the right holds the Tech Points and what the focused button is.
+	// Survival tech tree (ui/menu_survival_skills.nut). The left of the panel holds the tech type picker, the tree of
+	// skill buttons, or for a Spectre his two abilities; the right holds the Tech Points and what the focused button is.
 	// A pinned control's xpos and ypos count outwards from the sibling's corner it is pinned to (negative: inwards).
 	SurvivalSkillsMenu
 	{
@@ -288,6 +288,26 @@ resource/ui/menus/survival_skills.menu
 			tall					314
 			visible					1
 			controlSettingsFile		"resource/UI/menus/survival_skills_types.res"
+
+			pin_to_sibling			MenuPanel
+			pin_corner_to_sibling	0
+			pin_to_sibling_corner	0
+		}
+
+		//------------------------
+		//   SPECTRE ABILITIES
+		//------------------------
+
+		SurvivalSkillsSpectrePanel
+		{
+			ControlName				CNestedPanel
+			xpos					-10
+			ypos					-10
+			zpos					200
+			wide					468
+			tall					314
+			visible					0
+			controlSettingsFile		"resource/UI/menus/survival_skills_spectre.res"
 
 			pin_to_sibling			MenuPanel
 			pin_corner_to_sibling	0

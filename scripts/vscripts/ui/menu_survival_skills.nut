@@ -1,12 +1,14 @@
 // Survival tech tree menu. Titanfall Online drew it as an HTML page (uiresources/src/survival/neosurvival.js); this is
 // that page as a game menu laid out like the decal menu (survival_skills.menu): the tech type picker or the tree of
 // skill buttons on the left, the Tech Points and the focused button's picture, name, description and state on the right.
+// A player on the Spectre team has no skills: his menu shows his two abilities instead, and explains the focused one.
 //
 // The menu keeps no state of its own. The server sends ServerCallback_SurvivalSkillState whenever the player's Tech
 // Points or learned skills change, also while the menu is closed, and the buttons only send client commands:
 // "SelectTechtree <type> <true|false>" (the tech type and Auto-Spend) and "UnLockSkill <skill code>".
-// ServerCallback_SurvivalOpenSkillMenu opens the menu; back, escape and the scoreboard key (TAB, BACK on a gamepad:
-// the scoreboard is off in Survival and its key asks the server for this menu) close it.
+// ServerCallback_SurvivalOpenSkillMenu opens the menu, saying whether the player is a Spectre; back, escape and the
+// scoreboard key (TAB, BACK on a gamepad: the scoreboard is off in Survival and its key asks the server for this menu)
+// close it.
 
 // Skills in a tech type's own branch: the type itself, then its cooldown skill, its Pilot Kit and its duration skill. They
 // take the first button slots; the skills every type has take the rest (survival_skills_buttons.res).
@@ -32,8 +34,10 @@ function main()
 	file.menu <- null
 	file.treePanel <- null
 	file.typesPanel <- null
+	file.spectrePanel <- null
 	file.skillButtons <- {}		// button slot (scriptID in survival_skills_buttons.res) -> button
 	file.typeButtons <- {}		// tech type -> button
+	file.spectreButtons <- {}	// index into file.spectreAbilities -> button
 	file.autoSpendButton <- null
 	file.focusedButton <- null
 	file.closeKeysBound <- false
@@ -44,19 +48,22 @@ function main()
 	file.learnedMask <- 0			// bit ( skill code - 1 ) is set for every learned skill
 	file.autoSpend <- false			// the picker's Auto-Spend switch, sent with the tech type
 	file.requested <- {}			// asked of the server since its last state: skill codes, and "type" for a tech type
+	file.spectre <- false			// the menu was opened by a player on the Spectre team
+
+	// A Spectre player's abilities (GiveSpectreWeapons in mp/_gamemode_survival.nut), by scriptID in
+	// survival_skills_spectre.res. The pictures are those of the HUD icons the abilities have (HUD/dpad_cloak, HUD/dpad_sonar).
+	local abilityIcons = "../ui/menu/items/ability_icons/"
+	file.spectreAbilities <- [
+		{ name = "#WPN_TRANSFER", slot = "#SURVIVAL_SPECTRE_TRANSFER_SLOT", desc = "#SURVIVAL_SPECTRE_TRANSFER_DESC", image = abilityIcons + "cloak" },
+		{ name = "#WPN_TELEPORT", slot = "#SURVIVAL_SPECTRE_TELEPORT_SLOT", desc = "#SURVIVAL_SPECTRE_TELEPORT_DESC", image = abilityIcons + "sonar" }
+	]
 
 	// Tech types in the order the SelectTechtree command numbers them. skills: the type's own branch (g_BaseSkills in
-	// neosurvival.js). tactical: the ability the server gives for the type. desc: what that ability does in this mode, and
-	// coolDesc and durationDesc what the branch's cooldown and duration skills make of it. Their numbers are the weapon
-	// files' fire_rate (the cooldown, from when the ability is used) and fire_duration, times 1.5 with cooltime_x15 and
-	// duration_x15.
+	// neosurvival.js). tactical: the ability the server gives for the type.
 	file.techTypes <- [
-		{ name = "#TECH_ASSASSIN_TEXT", tactical = "mp_ability_cloak", skills = [ 1, 11, 12, 13 ],
-			desc = "#SURVIVAL_TACTICAL_DESC_CLOAK", coolDesc = "#SURVIVAL_SKILLS_DESC_COOL_TIME_CLOAK", durationDesc = "#SURVIVAL_SKILLS_DESC_DURATION_CLOAK" },
-		{ name = "#TECH_ENGINEER_TEXT", tactical = "mp_ability_sonar", skills = [ 2, 14, 15, 16 ],
-			desc = "#SURVIVAL_TACTICAL_DESC_RADAR", coolDesc = "#SURVIVAL_SKILLS_DESC_COOL_TIME_RADAR", durationDesc = "#SURVIVAL_SKILLS_DESC_DURATION_RADAR" },
-		{ name = "#TECH_SUPER_HUMAN_TEXT", tactical = "mp_ability_heal", skills = [ 3, 17, 18, 19 ],
-			desc = "#SURVIVAL_TACTICAL_DESC_STIM", coolDesc = "#SURVIVAL_SKILLS_DESC_COOL_TIME_STIM", durationDesc = "#SURVIVAL_SKILLS_DESC_DURATION_STIM" }
+		{ name = "#TECH_ASSASSIN_TEXT", uses = "#SKILL_ASSASSIN_TEXT", tactical = "mp_ability_cloak", skills = [ 1, 11, 12, 13 ] },
+		{ name = "#TECH_ENGINEER_TEXT", uses = "#SKILL_ENGINEER_TEXT", tactical = "mp_ability_sonar", skills = [ 2, 14, 15, 16 ] },
+		{ name = "#TECH_SUPER_HUMAN_TEXT", uses = "#SKILL_SUPER_HUMAN_TEXT", tactical = "mp_ability_heal", skills = [ 3, 17, 18, 19 ] }
 	]
 
 	// The skills every tech type has, by button slot (slot 4 was Movement Speed 1, the survivors' speed without skills now):
@@ -71,10 +78,10 @@ function main()
 	file.skillInfo <- {}
 	foreach ( techType in file.techTypes )
 	{
-		file.skillInfo[ techType.skills[0] ] <- { image = null, desc = techType.desc }
-		file.skillInfo[ techType.skills[1] ] <- { image = items + "passive_icons/power_cell", desc = techType.coolDesc }
+		file.skillInfo[ techType.skills[0] ] <- { image = null, desc = null }
+		file.skillInfo[ techType.skills[1] ] <- { image = items + "passive_icons/power_cell", desc = "#SURVIVAL_SKILLS_DESC_COOL_TIME" }
 		file.skillInfo[ techType.skills[2] ] <- { image = null, desc = null }	// the Pilot Kit's own picture and description
-		file.skillInfo[ techType.skills[3] ] <- { image = items + "passive_icons/doomed_time", desc = techType.durationDesc }
+		file.skillInfo[ techType.skills[3] ] <- { image = items + "passive_icons/doomed_time", desc = "#SURVIVAL_SKILLS_DESC_DURATION" }
 	}
 	// the Radar type's Minion Detector is not the Pilot Kit: it reaches SURVIVAL_MINION_DETECTOR_RADIUS (mp/_gamemode_survival.nut)
 	file.skillInfo[ 15 ] <- { image = items + "passive_icons/minimap_ai", desc = "#SURVIVAL_SKILLS_DESC_MINION_DETECTOR" }
@@ -99,6 +106,7 @@ function InitSurvivalSkillsMenu( menu )
 	file.skillTree = GetSurvivalSkillTree()
 	file.treePanel = menu.GetChild( "SurvivalSkillsTreePanel" )
 	file.typesPanel = menu.GetChild( "SurvivalSkillsTypesPanel" )
+	file.spectrePanel = menu.GetChild( "SurvivalSkillsSpectrePanel" )
 
 	foreach ( button in GetElementsByClassname( menu, "SurvivalSkillButtonClass" ) )
 	{
@@ -122,15 +130,20 @@ function InitSurvivalSkillsMenu( menu )
 	}
 	Assert( file.typeButtons.len() == file.techTypes.len(), "survival_skills_types.res does not have one button per tech type" )
 
-	// LblSkillDesc takes the heights of LblSkillCost and LblSkillRequires below it while they have nothing to say
-	// (SurvivalSkills_FitDescription)
-	file.labelHeights <- {}
-	file.labelEmpty <- {}
-	foreach ( name in [ "LblSkillDesc", "LblSkillCost", "LblSkillRequires" ] )
+	foreach ( button in GetElementsByClassname( menu, "SurvivalSpectreAbilityButtonClass" ) )
 	{
-		file.labelHeights[ name ] <- menu.GetChild( name ).GetSize()[1]
-		file.labelEmpty[ name ] <- false
+		local ability = button.GetScriptID().tointeger()
+		button.s.ability <- ability
+		button.AddEventHandler( UIE_GET_FOCUS, Bind( SurvivalSkills_OnButton_Focused ) )
+		file.spectreButtons[ ability ] <- button
 	}
+	Assert( file.spectreButtons.len() == file.spectreAbilities.len(), "survival_skills_spectre.res does not have one button per Spectre ability" )
+
+	// The long text of a Spectre ability runs on into the places of the cost and requirement lines, which a Spectre has no
+	// use for (SurvivalSkills_FitDescription)
+	file.labelHeights <- {}
+	foreach ( name in [ "LblSkillDesc", "LblSkillCost", "LblSkillRequires" ] )
+		file.labelHeights[ name ] <- menu.GetChild( name ).GetSize()[1]
 
 	file.autoSpendButton = GetElementsByClassname( menu, "SurvivalAutoSpendButtonClass" )[0]
 	file.autoSpendButton.AddEventHandler( UIE_CLICK, Bind( SurvivalSkills_OnAutoSpendButton_Activate ) )
@@ -163,8 +176,8 @@ function ServerCallback_SurvivalSkillState( remainingPoints, totalPoints, learne
 	SurvivalSkills_Refresh()
 }
 
-// In a match only, and never over another menu or a dialog.
-function ServerCallback_SurvivalOpenSkillMenu()
+// In a match only, and never over another menu or a dialog. spectre: 1 for a player on the Spectre team.
+function ServerCallback_SurvivalOpenSkillMenu( spectre )
 {
 	if ( !IsConnected() || IsLobby() )
 		return
@@ -172,6 +185,7 @@ function ServerCallback_SurvivalOpenSkillMenu()
 	if ( uiGlobal.activeMenu != null || uiGlobal.activeDialog != null )
 		return
 
+	file.spectre = spectre != 0
 	AdvanceMenu( file.menu )
 }
 
@@ -374,33 +388,60 @@ function SurvivalSkills_OnAutoSpendButton_Activate( button )
 // Drawing
 //////////////////////////////////////////////////////////////////////
 
-// Shows the picker until the server says a tech type is chosen, then the tree. The focus goes to the last focused
-// button when the menu opens (setFocus), and to the shown page's first button when it was on the page now hidden.
+// The page a button is on: its panel
+function SurvivalSkills_GetButtonPage( button )
+{
+	if ( "slot" in button.s )
+		return file.treePanel
+	if ( "ability" in button.s )
+		return file.spectrePanel
+	return file.typesPanel	// a tech type or the Auto-Spend switch
+}
+
+// The page shown: a Spectre's abilities, else the picker until the server says a tech type is chosen, then the tree
+function SurvivalSkills_GetPage()
+{
+	if ( file.spectre )
+		return file.spectrePanel
+	return SurvivalSkills_GetTechType() >= 0 ? file.treePanel : file.typesPanel
+}
+
+// Shows the page the player is on. The focus goes to the last focused button when the menu opens (setFocus), and to the
+// shown page's first button when it was on a page now hidden.
 function SurvivalSkills_Refresh( setFocus = false )
 {
 	local techType = SurvivalSkills_GetTechType()
-	local showTree = techType >= 0
+	local page = SurvivalSkills_GetPage()
 
-	if ( showTree )
+	foreach ( panel in [ file.typesPanel, file.treePanel, file.spectrePanel ] )
 	{
-		file.typesPanel.Hide()
-		file.treePanel.Show()
+		if ( panel == page )
+			panel.Show()
+		else
+			panel.Hide()
+	}
+
+	if ( page == file.treePanel )
 		SurvivalSkills_UpdateTree( techType )
-	}
-	else
-	{
-		file.treePanel.Hide()
-		file.typesPanel.Show()
+	else if ( page == file.typesPanel )
 		SurvivalSkills_UpdatePicker()
-	}
+	else
+		SurvivalSkills_UpdateSpectreAbilities()
 
-	file.menu.GetChild( "LblTechType" ).SetText( showTree ? file.techTypes[ techType ].name : "" )
-	file.menu.GetChild( "LblTechPoints" ).SetText( file.remainingPoints.tostring() )
+	// a Spectre has no tech type and no Tech Points
+	file.menu.GetChild( "LblTechType" ).SetText( page == file.treePanel ? file.techTypes[ techType ].name : "" )
+	file.menu.GetChild( "LblTechPoints" ).SetText( file.spectre ? "" : file.remainingPoints.tostring() )
+	file.menu.GetChild( "LblTechPointsCaption" ).SetText( file.spectre ? "" : "#SKILL_TECH_POINT_TEXT" )
 
 	local focused = file.focusedButton
-	if ( focused == null || ( "slot" in focused.s ) != showTree )
+	if ( focused == null || SurvivalSkills_GetButtonPage( focused ) != page )
 	{
-		focused = showTree ? file.skillButtons[0] : file.typeButtons[0]
+		if ( page == file.treePanel )
+			focused = file.skillButtons[0]
+		else if ( page == file.typesPanel )
+			focused = file.typeButtons[0]
+		else
+			focused = file.spectreButtons[0]
 		setFocus = true
 	}
 
@@ -451,6 +492,16 @@ function SurvivalSkills_UpdatePicker()
 	file.typesPanel.GetChild( "LblAutoSpend" ).SetText( file.autoSpend ? "#SURVIVAL_SKILLS_AUTO_ON" : "#SURVIVAL_SKILLS_AUTO_OFF" )
 }
 
+function SurvivalSkills_UpdateSpectreAbilities()
+{
+	// lit frames, as on the picker: the ability icons are dark shapes, drawn for a light background
+	foreach ( index, button in file.spectreButtons )
+	{
+		button.SetSelected( true )
+		SurvivalSkills_SetButtonPicture( button, { image = file.spectreAbilities[ index ].image, wide = false }, 255 )
+	}
+}
+
 // Sets a button's picture (the scheme's CoopStoreButton has one square picture, UnlockNormal, a little inside its
 // frame). A wide picture is made as wide as the frame's inside at three to one, centred where the square is. The sizes
 // are the picture's own, in pixels at the current resolution, saved the first time.
@@ -492,9 +543,6 @@ function SurvivalSkills_SetButtonPicture( button, picture, alpha )
 // Sets one of the info panel's labels; arg fills the text's %s1.
 function SurvivalSkills_SetInfoText( labelName, text, arg = null )
 {
-	if ( labelName in file.labelEmpty )
-		file.labelEmpty[ labelName ] = text == ""
-
 	local label = file.menu.GetChild( labelName )
 	if ( arg == null )
 		label.SetText( text )
@@ -519,29 +567,30 @@ function SurvivalSkills_UpdateInfoPanel()
 		return
 
 	// a button of the hidden page can take the focus while the menu opens, before the pages are drawn
-	local techType = SurvivalSkills_GetTechType()
-	if ( ( "slot" in button.s ) != ( techType >= 0 ) )
+	if ( SurvivalSkills_GetButtonPage( button ) != SurvivalSkills_GetPage() )
 		return
 
 	if ( "slot" in button.s )
-		SurvivalSkills_UpdateSkillInfo( button.s.code, techType )
+		SurvivalSkills_UpdateSkillInfo( button.s.code, SurvivalSkills_GetTechType() )
 	else if ( "techType" in button.s )
 		SurvivalSkills_UpdateTechTypeInfo( button.s.techType )
+	else if ( "ability" in button.s )
+		SurvivalSkills_UpdateSpectreAbilityInfo( button.s.ability )
 	else
 		SurvivalSkills_UpdateAutoSpendInfo()
 
 	SurvivalSkills_FitDescription()
 }
 
-// The tacticals' descriptions are long: the description runs on into the places of the cost and requirement lines while
-// those are empty
+// The description takes the heights of the cost and requirement lines on the Spectre page, where they are empty: an
+// ability's explanation is longer than a skill's description
 function SurvivalSkills_FitDescription()
 {
 	local descHeight = file.labelHeights[ "LblSkillDesc" ]
 	foreach ( name in [ "LblSkillCost", "LblSkillRequires" ] )
 	{
 		local height = file.labelHeights[ name ]
-		if ( file.labelEmpty[ name ] )
+		if ( file.spectre )
 		{
 			descHeight += height
 			height = 0
@@ -573,9 +622,9 @@ function SurvivalSkills_UpdateSkillInfo( code, techType )
 	else
 		SurvivalSkills_SetInfoText( "LblSkillDesc", info.desc )
 
-	// nothing to pay for a learned skill, as for the tech type's own tactical, whose long description takes the cost line's
-	// place (LblTechType shows the tech type)
-	if ( state == eSurvivalSkillState.LEARNED || code == file.techTypes[ techType ].skills[0] )
+	if ( code == file.techTypes[ techType ].skills[0] )
+		SurvivalSkills_SetInfoText( "LblSkillCost", "#SURVIVAL_SKILLS_TECH_TYPE", file.techTypes[ techType ].name )
+	else if ( state == eSurvivalSkillState.LEARNED )
 		SurvivalSkills_SetInfoText( "LblSkillCost", "" )
 	else
 		SurvivalSkills_SetInfoText( "LblSkillCost", "#SURVIVAL_SKILLS_COST" )
@@ -611,14 +660,24 @@ function SurvivalSkills_UpdateTechTypeInfo( index )
 {
 	local techType = file.techTypes[ index ]
 
-	// what the tactical does, with all the room there is: the button already says which tactical the type uses, and the
-	// Auto-Spend switch shows its own state
 	SurvivalSkills_SetInfoPicture( SurvivalSkills_GetItemPicture( techType.tactical ) )
 	SurvivalSkills_SetInfoText( "LblSkillName", techType.name )
-	SurvivalSkills_SetInfoText( "LblSkillDesc", techType.desc )
+	SurvivalSkills_SetInfoText( "LblSkillDesc", GetItemLongDescription( techType.tactical ) )
+	SurvivalSkills_SetInfoText( "LblSkillCost", techType.uses )
+	SurvivalSkills_SetInfoText( "LblSkillRequires", file.autoSpend ? "#SURVIVAL_SKILLS_AUTO_ON" : "#SURVIVAL_SKILLS_AUTO_OFF" )
+	SurvivalSkills_SetInfoText( "LblSkillStatus", "#SURVIVAL_SKILLS_STATUS_CHOOSE" )
+}
+
+function SurvivalSkills_UpdateSpectreAbilityInfo( index )
+{
+	local ability = file.spectreAbilities[ index ]
+
+	SurvivalSkills_SetInfoPicture( { image = ability.image, wide = false } )
+	SurvivalSkills_SetInfoText( "LblSkillName", ability.name )
+	SurvivalSkills_SetInfoText( "LblSkillDesc", ability.desc )
 	SurvivalSkills_SetInfoText( "LblSkillCost", "" )
 	SurvivalSkills_SetInfoText( "LblSkillRequires", "" )
-	SurvivalSkills_SetInfoText( "LblSkillStatus", "#SURVIVAL_SKILLS_STATUS_CHOOSE" )
+	SurvivalSkills_SetInfoText( "LblSkillStatus", "#SURVIVAL_SPECTRE_STATUS" )
 }
 
 function SurvivalSkills_UpdateAutoSpendInfo()

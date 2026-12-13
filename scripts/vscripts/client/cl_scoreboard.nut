@@ -239,10 +239,9 @@ function ScoreboardButtonPressed( localPlayer )
 
 	if ( GAMETYPE == SCOREBOARD_GAMETYPE_SURVIVAL )
 	{
-		// Survival has no scoreboard: the scoreboard key asks the server for the skill menu. Spectres have no skills.
-		local player = GetLocalClientPlayer()
-		if ( player.GetTeam() != TEAM_SPECTRE )
-			player.ClientCommand( "SurvivalSkillMenu" )
+		// Survival has no scoreboard: the scoreboard key asks the server for the skill menu, which explains a Spectre's
+		// abilities instead of skills
+		GetLocalClientPlayer().ClientCommand( "SurvivalSkillMenu" )
 		return
 	}
 
