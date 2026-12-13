@@ -1,8 +1,8 @@
 // Survival's part of the cockpit's HUD, which is warped with it (client/cl_gamemode_survival_hud.nut and
 // client/cl_gamemode_survival_ring.nut).
 //   - Under the minimap, the closing ring's countdown, hung on it as Frontier Defense's harvester health bar is
-//     (GeneratorHealthBar in base_hud.res). It is Defuse's: a stopwatch on a dark strip that fades, what the countdown is
-//     to, and the time.
+//     (GeneratorHealthBar in base_hud.res) and as wide as the minimap's frame (the 118 units that show of MinimapFG's
+//     166). It is Defuse's: a stopwatch on a dark strip that fades, what the countdown is to, and the time.
 //   - Above the score panel, the teammates: a row each (two for a team of three, the first one the lower) on a strip that
 //     fades, with the teammate's state as an icon, his name, and under it his health or the time until he respawns.
 // An offset of a pinned element goes away from the corner of the sibling it is pinned to.
@@ -14,8 +14,8 @@ survival_hud.res
 		xpos					0
 		ypos					-2
 		zpos					999
-		wide					150
-		tall					22
+		wide					118
+		tall					18
 		visible					0
 		image					HUD/notification_bg_black
 		scaleImage				1
@@ -30,9 +30,10 @@ survival_hud.res
 	{
 		ControlName				ImagePanel
 		xpos					-2
+		ypos					-1
 		zpos					1000
-		wide					22
-		tall					22
+		wide					16
+		tall					16
 		visible					0
 		image					HUD/stopwatch_icon
 		scaleImage				1
@@ -46,12 +47,12 @@ survival_hud.res
 	SurvivalRingTimerLabel
 	{
 		ControlName				Label
-		xpos					3
+		xpos					2
 		zpos					1000
 		wide					400
-		tall					22
+		tall					16
 		visible					0
-		font					HudFontMedSmall
+		font					HudFontSmall
 		labelText				""
 		textAlignment			west
 		auto_wide_tocontents	1
@@ -66,12 +67,12 @@ survival_hud.res
 	SurvivalRingTimerText
 	{
 		ControlName				Label
-		xpos					6
+		xpos					4
 		zpos					1000
 		wide					400
-		tall					22
+		tall					16
 		visible					0
-		font					HudFontMed
+		font					HudFontMedSmall
 		labelText				""
 		textAlignment			west
 		auto_wide_tocontents	1
