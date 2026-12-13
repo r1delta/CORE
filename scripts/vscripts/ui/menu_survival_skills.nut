@@ -139,12 +139,6 @@ function InitSurvivalSkillsMenu( menu )
 	}
 	Assert( file.spectreButtons.len() == file.spectreAbilities.len(), "survival_skills_spectre.res does not have one button per Spectre ability" )
 
-	// The long text of a Spectre ability runs on into the places of the cost and requirement lines, which a Spectre has no
-	// use for (SurvivalSkills_FitDescription)
-	file.labelHeights <- {}
-	foreach ( name in [ "LblSkillDesc", "LblSkillCost", "LblSkillRequires" ] )
-		file.labelHeights[ name ] <- menu.GetChild( name ).GetSize()[1]
-
 	file.autoSpendButton = GetElementsByClassname( menu, "SurvivalAutoSpendButtonClass" )[0]
 	file.autoSpendButton.AddEventHandler( UIE_CLICK, Bind( SurvivalSkills_OnAutoSpendButton_Activate ) )
 	file.autoSpendButton.AddEventHandler( UIE_GET_FOCUS, Bind( SurvivalSkills_OnButton_Focused ) )
@@ -578,27 +572,6 @@ function SurvivalSkills_UpdateInfoPanel()
 		SurvivalSkills_UpdateSpectreAbilityInfo( button.s.ability )
 	else
 		SurvivalSkills_UpdateAutoSpendInfo()
-
-	SurvivalSkills_FitDescription()
-}
-
-// The description takes the heights of the cost and requirement lines on the Spectre page, where they are empty: an
-// ability's explanation is longer than a skill's description
-function SurvivalSkills_FitDescription()
-{
-	local descHeight = file.labelHeights[ "LblSkillDesc" ]
-	foreach ( name in [ "LblSkillCost", "LblSkillRequires" ] )
-	{
-		local height = file.labelHeights[ name ]
-		if ( file.spectre )
-		{
-			descHeight += height
-			height = 0
-		}
-		file.menu.GetChild( name ).SetHeight( height )
-	}
-
-	file.menu.GetChild( "LblSkillDesc" ).SetHeight( descHeight )
 }
 
 function SurvivalSkills_UpdateSkillInfo( code, techType )
@@ -677,7 +650,7 @@ function SurvivalSkills_UpdateSpectreAbilityInfo( index )
 	SurvivalSkills_SetInfoText( "LblSkillDesc", ability.desc )
 	SurvivalSkills_SetInfoText( "LblSkillCost", "" )
 	SurvivalSkills_SetInfoText( "LblSkillRequires", "" )
-	SurvivalSkills_SetInfoText( "LblSkillStatus", "#SURVIVAL_SPECTRE_STATUS" )
+	SurvivalSkills_SetInfoText( "LblSkillStatus", "" )
 }
 
 function SurvivalSkills_UpdateAutoSpendInfo()

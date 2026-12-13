@@ -29,6 +29,12 @@ const TEAM_MEMBER_ICON_TITAN = "../ui/icon_status_titan_friendly"
 PrecacheHUDMaterial( TEAM_MEMBER_ICON_PILOT )
 PrecacheHUDMaterial( TEAM_MEMBER_ICON_TITAN )
 
+// The score panel's team icon: as in the free-for-all modes, the face of the player's character
+// (GetCharacterFaceImage, the pictures the scoreboard shows there), and the Spectre's for everyone on the Spectre team
+const TEAM_ICON_SPECTRE = "HUD/coop/coop_char_spectre"
+foreach ( face in [ "brp_m", "cqp_m", "dmp_m", "brp_f", "cqp_f", "dmp_f", "atlas", "ogre", "stryder", "spectre" ] )
+	PrecacheHUDMaterial( "HUD/coop/coop_char_" + face )
+
 function main()
 {
 	Globalize( ServerCallback_TeamPointChanged )
@@ -276,9 +282,16 @@ function UpdateScorePanel( vgui, player, isSurvivor )
 			bar.SetBarProgressRemap( 0.0, 1.0, 0.011, 0.96 )
 		}
 		vgui.s.scoreBarsScripted <- true
-		vgui.s.survivalShown <- { teamPoint = null, health = null }
+		vgui.s.survivalShown <- { teamPoint = null, health = null, teamIcon = null }
 	}
 	local shown = vgui.s.survivalShown
+
+	local teamIcon = player.GetTeam() == TEAM_SPECTRE ? TEAM_ICON_SPECTRE : GetCharacterFaceImage( player )
+	if ( shown.teamIcon != teamIcon )
+	{
+		shown.teamIcon = teamIcon
+		panel.GameInfo_Icon.SetImage( teamIcon )
+	}
 
 	local teamPoint = isSurvivor ? file.TeamPoint : null
 	local teamPointState = teamPoint == null ? "" : teamPoint.TeamPoint + "/" + teamPoint.TeamPointMax
