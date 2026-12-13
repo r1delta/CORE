@@ -7,6 +7,7 @@
 	IncludeScript( "_utility_shared" )
 	IncludeScript( "_utility_shared_all" )
 	IncludeScript( "_survival_skill_tree" )
+	IncludeScript( "_survival_loot" )
 	IncludeScript( "_utility" )
 	IncludeScript( "_autobhop" )
 	IncludeScript( "movement/pilot" )

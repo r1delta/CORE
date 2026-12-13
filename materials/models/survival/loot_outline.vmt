@@ -1,0 +1,9 @@
+// Survival: the outline of a weapon on the ground. The one colour of the hulls around the weapons, models/survival/outline
+// (client/cl_gamemode_survival_item.nut).
+"UnlitGeneric"
+{
+	"$basetexture" "effects\white"
+	"$model" "1"
+	"$nodecal" "1"
+	"$color2" "[0.55 0.78 0.9]"
+}

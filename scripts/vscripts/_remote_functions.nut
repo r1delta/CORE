@@ -250,6 +250,21 @@ if ( IsMultiplayer() )
 	RegisterServerVar( "switchedSides", null )
 	RegisterServerVar( "replayDisabled", false )
 
+	if ( GAMETYPE == SURVIVAL )
+	{
+		// The closing ring's rounds (mp/_survival_ring.nut)
+		RegisterServerVar( "survivalRingRound", 0 )				// the round that is on, from 1; 0 without one
+		RegisterServerVar( "survivalRingClosing", false )		// the ring closes; it stands still otherwise
+		RegisterServerVar( "survivalRingChangeTime", 0.0 )		// Time() it begins to close, or is done closing
+		RegisterServerVar( "survivalRingRoundX", 0.0 )			// the circle the ring closes to in this round
+		RegisterServerVar( "survivalRingRoundY", 0.0 )
+		RegisterServerVar( "survivalRingRoundRadius", 0.0 )		// 0 without one
+
+		// A player's Titan, for the HUD of his teammates (UpdateTitanTimes in mp/_gamemode_survival.nut): 0 for a Titan
+		// that is ready, the Time() it is ready while it is built, -1 without one
+		RegisterEntityVar_AllSynced( "player", "survivalTitanTime", -1.0 )
+	}
+
 	if ( GAMETYPE == BIG_BROTHER )
 	{
 		// [LJS] bigbrother ??�� ?�치 ?�는지 ?�했?��? Check
@@ -400,6 +415,9 @@ if ( IsMultiplayer() )
 	Remote.RegisterFunction( "ServerCallback_LifePointChanged" )			// lives left
 	Remote.RegisterFunction( "ServerCallback_FriendlyPlayerRespawned" )		// encoded EHandle of the teammate who respawned
 	Remote.RegisterFunction( "ServerCallback_SurvivalTeamWipeout" )			// a survivor team was wiped out: survivor teams left
+	Remote.RegisterFunction( "ServerCallback_SurvivalBecameSpectre" )		// the player's team was wiped out and he respawned as a Spectre
+	Remote.RegisterFunction( "ServerCallback_SurvivalLootFitted" )			// the sight or mod the player asked for is on his weapon
+	Remote.RegisterFunction( "ServerCallback_SurvivalLifeTaken" )			// the player took a life from the ground
 	Remote.RegisterFunction( "ServerCallback_EnableStimmedForever" )
 
 
@@ -551,22 +569,6 @@ RegisterString( "#HEIST_TEAM_HACKED_PANEL" )
 RegisterString( "#HEIST_DATA_STOLEN" )
 
 // Survival
-RegisterString( "#ANNIHILATE_TEAM" )
-RegisterString( "#PLAY_SPECTRE_TEAM" )
-
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_rspn101" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_r97" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_shotgun" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_dmr" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_g2" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_lmg" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_car" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_hemlok" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_sr_valkyrie" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_mgl" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_smr" )
-RegisterString( "#SURVIVAL_ITEM_mp_weapon_defender" )
-RegisterString( "#SURVIVAL_ITEM_LIFE" )
 RegisterString( "#SURVIVAL_ITEM_LIFE_BY_FRIEDLY" )
 RegisterString( "#SURVIVAL_REVIVAL_BY_FRIEDLY" )
 

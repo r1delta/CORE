@@ -533,6 +533,27 @@ function main()
 	SetAnimHideProxy( animGroup, "deploy", false )
 	SetAnimRenderWithViewModels( animGroup, "dropIdle" )
 	SetAnimRenderWithViewModels( animGroup, "deploy" )
+
+//DROPPOD SURVIVAL: a survivor team's drop pod at the start of the match (mp/_gamemode_survival_droppod.nut), Demeter's
+//IMC drop pod without its launch: the ride in space while the pod holds in the sky, the fall, the exit. The pod is the
+//fireteam one (Demeter's droppod_o2.mdl is not in the common files), whose floor is at ATTACH: its TurretAttach is on
+//the roof.
+	foreach ( seat in [ "front_R", "front_L", "back_R", "back_L" ] )
+	{
+		local viewCone = { front_R = ViewConeDropPodFrontR, front_L = ViewConeDropPodFrontL, back_R = ViewConeDropPodBackR, back_L = ViewConeDropPodBackL }[ seat ]
+		animGroup = CreateAnimGroup( "dpSurvival", "ATTACH", "droppod" )
+		AddAnimGroupStart( animGroup, 	"hold",			"pt_droppod_ride_space_" + seat,	"ptpov_droppod_ride_space_" + seat,	viewCone )
+		SetAnimHideProxy( animGroup, "hold", false )
+		AddAnimGroupBlend( animGroup, 	"dropIdle", 	"pt_droppod_ride_atmos_" + seat, 	"ptpov_droppod_ride_atmos_" + seat,	viewCone )
+		SetAnimSyncWithRef( animGroup, "dropIdle" )
+		SetAnimHideProxy( animGroup, "dropIdle", false )
+		AddAnimGroupBlend( animGroup, 	"deploy", 		"pt_droppod_exit_" + seat, 			"ptpov_droppod_exit_" + seat,		ViewConeTight )
+		SetAnimSyncWithRef( animGroup, "deploy" )
+		SetAnimHideProxy( animGroup, "deploy", false )
+		SetAnimRenderWithViewModels( animGroup, "hold" )
+		SetAnimRenderWithViewModels( animGroup, "dropIdle" )
+		SetAnimRenderWithViewModels( animGroup, "deploy" )
+	}
 }
 
 function EnableWeaponWhileInCinematic( slot, player )

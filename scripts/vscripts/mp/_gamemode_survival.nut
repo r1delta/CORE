@@ -3,7 +3,8 @@
 // the players of every team that was wiped out. A survivor has one spare life; after that he respawns riff_respawn_delay seconds
 // later as long as a teammate is alive, and the team joins the Spectre team once all of them are dead at the same time. Kills
 // give the team XP, team levels give max health, health regen and a skill point,
-// and skill points buy the skills of _survival_skill_tree.nut. Item crates (mp/_gamemode_survival_item) give weapons and lives.
+// and skill points buy the skills of _survival_skill_tree.nut. Loot on the ground (mp/_gamemode_survival_item) gives weapons,
+// their sights and mods, and lives.
 // An evac dropship (mp/_evac_survival) ends the match: the survivors on board win, or the Spectre team if nobody gets away.
 
 level.playerTeam	<- {}		// entity index -> team the player last spawned on
@@ -27,7 +28,10 @@ const SURVIVAL_PILOT_HP_MAX = 400
 const SURVIVAL_SPECTRE_HP_MAX = 150
 const SURVIVAL_SPECTRE_UPGRADE_TIME = 360
 const SURVIVAL_AI_RESPAWN_DELAY = 30
-const SURVIVAL_AI_COUNT = 32
+const SURVIVAL_AI_COUNT = 32						// the AI Spectres of a match, at the least
+const SURVIVAL_AI_PER_TEAM = 4						// with more survivor teams in the match than that is for: a drop pod of Spectres for each
+const SURVIVAL_AI_COUNT_MAX = 120					// and no more than a server has been tried with (thirty teams' worth, on Kings Canyon)
+const SURVIVAL_AI_SQUAD_MEMBERS = 11				// the Spectres are in squads of about this many, as the 32 are in the mode's three
 
 const SURVIVAL_POINT_SPECTRE = 1
 const SURVIVAL_POINT_PLAYER = 5
@@ -71,16 +75,18 @@ function main()
 {
 	IncludeScript( "mp/_gamemode_survival_item", this )
 	IncludeScript( "mp/_gamemode_survival_ai_titan", this )
+	IncludeScript( "mp/_gamemode_survival_droppod", this )
 
 	PrecacheModel( IMC_SPECTRE_MODEL )
 	PrecacheModel( MILITIA_SPECTRE_MODEL )
-	PrecacheModel( LOADOUT_CRATE_MODEL )
+	SurvivalItem_Precache()
 
 	InitTeamData()
 	AddCallback_PlayerOrNPCKilled( Survival_OnPlayerOrNPCKilled )
 	AddCallback_OnPlayerKilled( PlayerOnDeath )
 	AddCallback_OnPlayerRespawned( PlayerOnRespawn )
 	AddCallback_GameStateEnter( eGameState.Playing, SpawnAITitan )
+	AddCallback_GameStateEnter( eGameState.Prematch, Survival_SetupRing )
 	AddCallback_GameStateEnter( eGameState.Playing, Survival_StartRing )
 	AddCallback_GameStateEnter( eGameState.WinnerDetermined, SurvivalRing_Clear )
 	AddCallback_OnClientConnected( OnPlayerConnected )
@@ -130,12 +136,15 @@ function main()
 
 	// used by the scripts of the Spectre players' abilities (weapons/mp_ability_transfer, weapons/mp_ability_teleport)
 	Globalize( SetMoveSpeedScaleAdd )
-	Globalize( GiveSpectreWeapons )
+	Globalize( GiveSpectreMainWeapons )
 
 	// mp/spawn.nut FindStartSpawnPoint, on a map that lists its points of interest
 	Globalize( Survival_FindStartSpawnPoint )
 	level.survivalStartPOIs <- {}				// team -> { poi, anchor }: where Survival_FindStartSpawnPoint starts the team
 	level.survivalStartPointsTaken <- {}		// spawn point -> Time() it was given to a starting player
+
+	// the teams start in drop pods (mp/_gamemode_survival_droppod.nut); after OnPlayerConnected, which puts a player on his team
+	SurvivalDropPod_Init()
 
 	thread StartSurvival()
 }
@@ -147,14 +156,14 @@ function StartSurvival()
 {
 	SetupTeamDeathmatchNPCs()
 
-	level.max_npc_per_side = SURVIVAL_AI_COUNT
-	SetGameModeAICount( SURVIVAL_AI_COUNT, TEAM_SPECTRE )
-	SetLevelAICount( SURVIVAL_AI_COUNT, TEAM_SPECTRE )
+	level.max_npc_per_side = SURVIVAL_AI_COUNT_MAX	// SetGameModeAICount() and SetLevelAICount() take no more than this
+	thread UpdateAICount()
 
 	UpdateItemSpawn()
 
 	thread UpgradeSpectre()
 	thread UpdateTeleportTarget()
+	thread UpdateTitanTimes()
 
 	Weapon_SetDespawnTime( SURVIVAL_WEAPON_DISAPPEAR_TIME )
 
@@ -166,16 +175,66 @@ function StartSurvival()
 		thread SurvivalShouldRunEvac( 60*10, 60*3 + 10, 2 )
 }
 
-// The closing ring (mp/_survival_ring.nut), on a map that lists its points of interest
+// The closing ring (mp/_survival_ring.nut), on a map that lists its points of interest. It is set up once, as the match
+// leaves the waiting for players and before the teams get their starts, sized for the survivor teams then: the ones with
+// players, and no fewer than the players the server knows of fill, with the ones who are still loading the map.
+function Survival_SetupRing()
+{
+	if ( !level.pointsOfInterest || level.survivalRingStartPOIs != null )
+		return
+
+	local knownPlayers = GetConnectingAndConnectedPlayerArray().len() + GetPendingClientsCount()
+	local knownTeams = ( knownPlayers + level.survivalTeamSize - 1 ) / level.survivalTeamSize
+	SurvivalRing_Setup( level.pointsOfInterest, max( Survival_GetTeamCount(), knownTeams ) )
+}
+
 function Survival_StartRing()
 {
-	if ( level.pointsOfInterest )
-		SurvivalRing_Start( level.pointsOfInterest )
+	if ( !level.pointsOfInterest )
+		return
+
+	Survival_SetupRing()
+	SurvivalRing_Start()
 }
 
 function IsSurvivalTeam( team )
 {
 	return team >= TEAM_SURVIVAL0 && team < TEAM_COUNT
+}
+
+// The survivor teams in the match. A team counts while it has a player on it, as the HUD counts it: an eliminated
+// survivor is moved to the Spectre team.
+function Survival_GetTeamCount()
+{
+	local teams = {}
+	foreach ( player in GetPlayerArray() )
+	{
+		if ( IsSurvivalTeam( player.GetTeam() ) )
+			teams[ player.GetTeam() ] <- true
+	}
+
+	return teams.len()
+}
+
+// The AI Spectres of the Spectre team are as many as the survivor teams in the match call for: SURVIVAL_AI_PER_TEAM for
+// each, and no fewer than Titanfall Online's SURVIVAL_AI_COUNT, which is what a match of up to eight teams has. As teams
+// are eliminated the Spectres that fall are not replaced until they are that few again. (The AI Titans:
+// mp/_gamemode_survival_ai_titan.nut.)
+function UpdateAICount()
+{
+	for ( ;; )
+	{
+		local count = max( SURVIVAL_AI_COUNT, min( Survival_GetTeamCount() * SURVIVAL_AI_PER_TEAM, SURVIVAL_AI_COUNT_MAX ) )
+		if ( count != level.gameModeAICount[ TEAM_SPECTRE ] || count != level.levelAICount[ TEAM_SPECTRE ] )
+		{
+			SetGameModeAICount( count, TEAM_SPECTRE )
+			SetLevelAICount( count, TEAM_SPECTRE )
+			level.aiSquadCount = ( count + SURVIVAL_AI_SQUAD_MEMBERS - 1 ) / SURVIVAL_AI_SQUAD_MEMBERS
+			printt( "Survival: " + count + " AI Spectres in " + level.aiSquadCount + " squads for " + Survival_GetTeamCount() + " survivor teams" )
+		}
+
+		wait 5.0
+	}
 }
 
 // Called by FindStartSpawnPoint() for a survivor's Pilot on a map that lists its points of interest (level.pointsOfInterest,
@@ -234,20 +293,22 @@ function Survival_FindStartSpawnPoint( player, spawnDataIndex )
 	return FindSpawnPoint( player, false, spawnDataIndex )
 }
 
-// A random point of interest for the team, among the ones with the fewest teams for their size: every point of interest
-// gets a team first, then the ones that take two (startTeams: Kings Canyon's biggest) their second, and only once all of
-// them are full a point of interest takes a team more, the ones with the fewest teams first. The team's anchor is the Pilot
-// spawn point of the point of interest nearest its center for the first team there, the one farthest from the other teams'
-// anchors for the next ones. False when no point of interest has Pilot spawn points.
+// A random point of interest inside the ring as it starts for the team, among the ones with the fewest teams for their size:
+// every point of interest gets a team first, then the ones that take two (startTeams: Kings Canyon's biggest) their second,
+// and only once all of them are full a point of interest takes a team more, the ones with the fewest teams first. The team's
+// anchor is the Pilot spawn point of the point of interest nearest its center for the first team there, the one farthest
+// from the other teams' anchors for the next ones. False when no point of interest has Pilot spawn points.
 function Survival_AssignStartPOI( team )
 {
+	Survival_SetupRing()
+
 	local teamCounts = {}
 	foreach ( start in level.survivalStartPOIs )
 		teamCounts[ start.poi ] <- ( start.poi in teamCounts ? teamCounts[ start.poi ] : 0 ) + 1
 
 	local bestKey = null
 	local bestPOIs = []
-	foreach ( poi in level.pointsOfInterest )
+	foreach ( poi in level.survivalRingStartPOIs )
 	{
 		if ( !Survival_GetPOISpawnpoints( poi ).len() )
 			continue
@@ -437,8 +498,8 @@ function CustomPilotPreset( player, loadout )
 	loadout.primary = null
 	loadout.primaryMods = []
 	loadout.primaryAttachment = null
-	loadout.secondary = "mp_weapon_semipistol"
-	loadout.secondaryMods = ["ammo_max"]
+	loadout.secondary = SURVIVAL_SPAWN_PISTOL
+	loadout.secondaryMods = clone level.survivalPistolMods
 	loadout.sidearm = null
 	loadout.sidearmMods = []
 	loadout.ordnance = null
@@ -476,14 +537,24 @@ function GiveSpectreWeapons( player )
 {
 	TakeAllWeapons( player )
 
+	player.GiveOffhandWeapon( "mp_ability_transfer", 0 )
+	player.GiveOffhandWeapon( "mp_ability_teleport", 1 )
+
+	GiveSpectreMainWeapons( player )
+}
+
+// A Spectre player's guns, full: at the spawn, and again when Transfer takes him into another Spectre. The old ones go at
+// once (TakeWeapon would only remove them after the new ones failed to be given).
+function GiveSpectreMainWeapons( player )
+{
+	foreach ( weapon in player.GetMainWeapons() )
+		player.TakeWeapon_NoDelete( weapon.GetClassname() ).Destroy()
+
 	local launcher = player.GiveWeapon( "mp_weapon_rocket_launcher" )
 	local weapon = player.GiveWeapon( "mp_weapon_car" )
 
 	launcher.SetWeaponPrimaryAmmoCount( 5 )
 	weapon.SetWeaponPrimaryAmmoCount( 120 )
-
-	player.GiveOffhandWeapon( "mp_ability_transfer", 0 )
-	player.GiveOffhandWeapon( "mp_ability_teleport", 1 )
 
 	player.SetActiveWeapon( "mp_weapon_car" )
 }
@@ -546,7 +617,7 @@ function PlayerOnRespawn( player )
 			if ( !player.IsBot() && PlayerData.tactical == null && !PlayerData.SkillMenuOpened )
 			{
 				PlayerData.SkillMenuOpened = true
-				Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu" )
+				thread OpenSkillMenuOutOfDropPod( player )
 			}
 
 			// the HUD of each teammate stops counting down to this player's respawn
@@ -585,6 +656,17 @@ function PlayerOnRespawn( player )
 
 	print_digm( player.GetPlayerName() + " Team = " + player.GetTeam() + " HP = " + player.GetHealth() + " MaxHP = " + player.GetMaxHealth() )
 	print_digm( " IsTitanBuildStarted = " + player.IsTitanBuildStarted() + " IsTitanReady = " + player.IsTitanReady() + " TitanRespawnTime = " + player.GetTitanRespawnTime() )
+}
+
+// The first spawn is in the team's drop pod (mp/_gamemode_survival_droppod.nut): the menu opens once he is out of it
+function OpenSkillMenuOutOfDropPod( player )
+{
+	player.EndSignal( "Disconnected" )
+
+	if ( IsPlayerInCinematic( player ) )
+		player.WaitSignal( "PlayerCinematicDone" )
+
+	Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 0 )
 }
 
 // true while a player can still play as a survivor: he has a life left or he is alive on a survivor team
@@ -698,12 +780,13 @@ function TrySurvivalModeAnnouncement( player )
 	if ( player.GetTeam() == TEAM_SPECTRE && LastTeam != TEAM_SPECTRE )
 	{
 		// first spawn on the Spectre team, after the whole team died
-		Remote.CallFunction_NonReplay( player, "ServerCallback_Announcement", GetStringID( "#ANNIHILATE_TEAM" ), GetStringID( "#PLAY_SPECTRE_TEAM" ) )
+		Remote.CallFunction_NonReplay( player, "ServerCallback_SurvivalBecameSpectre" )
 	}
 	else if ( !player.s.hasDoneTryGameModeAnnouncement )
 	{
-		// the game mode announcement of the first spawn
-		TryGameModeAnnouncement( player )
+		// the game mode announcement of the first spawn, once the drop pod is down (it waits for the cinematic intro, and
+		// this callback runs in a thread that cannot wait)
+		thread TryGameModeAnnouncement( player )
 	}
 }
 
@@ -1258,11 +1341,11 @@ function EnableTitanBuild( player )
 	local PlayerIndex = player.GetPlayerIndex()
 	level.PlayerDatas[PlayerIndex].IsEnableTitanBuild = true
 
-	// the first Titanfall skill of the match: the crates hold the Charge Rifle and the Sidewinder more often (_gamemode_survival_item)
+	// the first Titanfall skill of the match: the Charge Rifle and the Sidewinder lie on the ground more often (_gamemode_survival_item)
 	if ( !level.survivalTitanSkillLearned )
 	{
 		level.survivalTitanSkillLearned = true
-		printt( "Survival: " + player.GetPlayerName() + " learned Titanfall first, more Charge Rifles and Sidewinders in the crates" )
+		printt( "Survival: " + player.GetPlayerName() + " learned Titanfall first, more Charge Rifles and Sidewinders on the ground" )
 	}
 
 	player.SetTitanRespawnTime( Time() + player.GetTitanBuildTime() )
@@ -1306,15 +1389,21 @@ function GetSkillCommandInt( arg )
 	return arg.tointeger()
 }
 
-// The scoreboard key of a survivor asks for the skill menu
+// The scoreboard key asks for the skill menu: a survivor's skills, or what a Spectre's two abilities do
 function ClientCommand_SurvivalSkillMenu( player, ... )
 {
+	if ( player.GetTeam() == TEAM_SPECTRE )
+	{
+		Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 1 )
+		return true
+	}
+
 	if ( !IsSurvivalTeam( player.GetTeam() ) )
 		return true
 
 	InitPlayerDatas( player )
 	SendSkillState( player )
-	Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu" )
+	Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 0 )
 	return true
 }
 
@@ -1499,13 +1588,30 @@ function GivePrimaryWeapon( player, WeaponName )
 
 	local Weapon = GetPrimaryWeapon( player )
 	local takeWeaponName = ""
+	local attachments = []
 	if ( IsValid( Weapon ) )
 	{
 		takeWeaponName = Weapon.GetClassname()
+		// the weapon given again for the mods of a new skill keeps the sight and the mod it has on it
+		if ( takeWeaponName == WeaponName )
+			attachments = SurvivalLoot_GetAttachments( Weapon )
 		player.TakeWeapon( takeWeaponName )
 	}
+	else if ( player.GetMainWeapons().len() >= 2 )
+	{
+		// a player has two guns: without a primary, his Hammond makes room for it (an anti-Titan weapon is his other gun)
+		foreach ( weapon in player.GetMainWeapons() )
+		{
+			if ( weapon.GetClassname() == SURVIVAL_SPAWN_PISTOL )
+			{
+				takeWeaponName = SURVIVAL_SPAWN_PISTOL
+				player.TakeWeapon( takeWeaponName )
+				break
+			}
+		}
+	}
 
-	thread GiveWeapon( player, WeaponName, takeWeaponName )
+	thread GiveWeapon( player, WeaponName, takeWeaponName, SurvivalLoot_GetWeaponMods( player, WeaponName, attachments ) )
 
 	print_digm( player.GetPlayerName() )
 }
@@ -1959,6 +2065,29 @@ function UpgradeSpectre()
 	print_digm( "Start!!!" )
 	level.SpectreModel = MILITIA_SPECTRE_MODEL
 	level.SpectreAddedHP = 250
+}
+
+// player.nv.survivalTitanTime, which a player's teammates see his Titan by (client/cl_gamemode_survival_hud.nut): a client
+// knows the Titan build of its own player only. The build is set from many places (the Titanfall skill, a respawn, every
+// kill that shortens it), so it is looked up here.
+function UpdateTitanTimes()
+{
+	for ( ;; )
+	{
+		foreach ( player in GetPlayerArray() )
+		{
+			local titanTime = -1.0
+			if ( player.IsTitanReady() )
+				titanTime = 0.0
+			else if ( player.IsTitanBuildStarted() )
+				titanTime = player.GetTitanRespawnTime()
+
+			if ( player.nv.survivalTitanTime != titanTime )
+				player.nv.survivalTitanTime = titanTime
+		}
+
+		wait 0.5
+	}
 }
 
 // level.TeleportTarget, where mp_ability_teleport takes a Spectre player: the living Spectre player closest to a

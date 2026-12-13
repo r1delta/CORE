@@ -729,11 +729,15 @@ function InitItems()
 		PrecacheWeapon( "mp_turretweapon_rockets" )
 		PrecacheWeapon( "mp_weapon_yh803_bullet" )
 
-		// Survival: the abilities of a player on the Spectre team. The mode gives them, they are not loadout items.
+		// Survival: the abilities of a player on the Spectre team, and the anti-Titan weapons in a regular weapon slot
+		// (SurvivalLoot_WeaponClass). The mode gives them, they are not loadout items.
 		if ( GameRules.GetGameMode() == SURVIVAL )
 		{
 			PrecacheWeapon( "mp_ability_transfer" )
 			PrecacheWeapon( "mp_ability_teleport" )
+			PrecacheWeapon( "mp_weapon_survival_mgl" )
+			PrecacheWeapon( "mp_weapon_survival_smr" )
+			PrecacheWeapon( "mp_weapon_survival_defender" )
 		}
 
 		// Weapons in progress

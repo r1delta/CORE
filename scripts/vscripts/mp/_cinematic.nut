@@ -605,11 +605,12 @@ function GetNextCinematicSlot( player, slotGroupIndex = null )
 	local slot = null
 	local team = player.GetTeam()
 
-	// Survival: the evac dropship has the slots of TEAM_MILITIA, and survivors of every team board it
-	if ( GAMETYPE == SURVIVAL )
+	// Survival: a survivor team's drop pod at the start has the team's slots (mp/_gamemode_survival_droppod); the evac
+	// dropship, which survivors of every team board by its slot group, has those of TEAM_MILITIA
+	if ( GAMETYPE == SURVIVAL && slotGroupIndex != null )
 		team = TEAM_MILITIA
 
-	if ( slotGroupIndex )
+	if ( slotGroupIndex != null )
 	{
 		Assert( slotGroupIndex < level.cinematicSlots[ team ].len() )
 		local group = level.cinematicSlots[ team ][ slotGroupIndex ]

@@ -2005,7 +2005,7 @@ function TryAddGrenadeIndicator( grenade, weaponName )
 	if ( ShouldPreventFriendlyFire( grenade, player ) && grenade.GetOwner() != player )
 		return
 
-	switch ( weaponName )
+	switch ( SurvivalLoot_WeaponRef( weaponName ) )	// Survival's Sidewinder has a class of its own
 	{
 		case "mp_weapon_laser_mine":
 		case "mp_weapon_smr":

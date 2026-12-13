@@ -1,12 +1,15 @@
-// Survival: the AI Titans of the Spectre team. One drops AI_TITAN_SPAWN_DELAY seconds into the match and two more
-// AI_TITAN_SPAWN_DELAY2 seconds later. A destroyed one comes back after AI_TITAN_RESPAWN_DELAY seconds.
+// Survival: the AI Titans of the Spectre team. A match has AI_TITAN_COUNT of them, and with more than six survivor teams
+// one for every AI_TITAN_TEAMS_PER_TITAN teams. A third of them drop AI_TITAN_SPAWN_DELAY seconds into the match and the
+// others AI_TITAN_SPAWN_DELAY2 seconds later. A destroyed one comes back after AI_TITAN_RESPAWN_DELAY seconds.
 // On a map with the closing ring (Kings Canyon, which has no Titan spawn points) they drop inside it, and a drop or a return
-// only happens while there are fewer AI Titans than one for every two survivor teams still in the match (at least one). The
-// ring kills one that stays outside it, as it kills a player.
+// only happens while there are fewer AI Titans than one for every AI_TITAN_TEAMS_PER_TITAN survivor teams still in the match
+// (at least one). The ring kills one that stays outside it, as it kills a player.
 
 const AI_TITAN_SPAWN_DELAY = 60
-const AI_TITAN_SPAWN_DELAY2 = 300		// counted from AI_TITAN_SPAWN_DELAY: the two later Titans drop at 6 minutes
+const AI_TITAN_SPAWN_DELAY2 = 300		// counted from AI_TITAN_SPAWN_DELAY: the later Titans drop at 6 minutes
 const AI_TITAN_RESPAWN_DELAY = 30
+const AI_TITAN_COUNT = 3				// Titanfall Online's: one, then two more
+const AI_TITAN_TEAMS_PER_TITAN = 2
 
 // GameStateEnter callback of the Playing state
 function SpawnAITitan()
@@ -18,10 +21,22 @@ function SpawnAITitanInternal()
 {
 	wait AI_TITAN_SPAWN_DELAY
 
-	// Titanfall Online's Titan class was titan_stryder_tier0
-	delaythread( 1.3 ) CallAITitan( TEAM_SPECTRE, "#NPC_CUSTOM_ATDM_PILOT_1", "titan_stryder", "mp_titanweapon_xo16", false, 0 )
-	delaythread( AI_TITAN_SPAWN_DELAY2 + 1.5 ) CallAITitan( TEAM_SPECTRE, "#NPC_CUSTOM_ATDM_PILOT_3", "titan_stryder", "mp_titanweapon_rocket_launcher", false, 1 )
-	delaythread( AI_TITAN_SPAWN_DELAY2 + 2.4 ) CallAITitan( TEAM_SPECTRE, "#NPC_CUSTOM_ATDM_PILOT_4", "titan_stryder", "mp_titanweapon_xo16", false, 1 )
+	// Titanfall Online had three: Major Biggs with an XO-16 now, then Colonel Ralf with a Quad Rocket and Lieutenant Clark
+	// with an XO-16. More of them take the same names and weapons in turn. (Its Titan class was titan_stryder_tier0.)
+	local titles = [ "#NPC_CUSTOM_ATDM_PILOT_1", "#NPC_CUSTOM_ATDM_PILOT_3", "#NPC_CUSTOM_ATDM_PILOT_4" ]
+	local weapons = [ "mp_titanweapon_xo16", "mp_titanweapon_rocket_launcher" ]
+	local count = max( AI_TITAN_COUNT, Survival_GetTeamCount() / AI_TITAN_TEAMS_PER_TITAN )
+	local firstCount = count / 3
+	printt( "Survival: " + count + " AI Titans for " + Survival_GetTeamCount() + " survivor teams, " + firstCount + " of them now" )
+
+	for ( local i = 0; i < count; i++ )
+	{
+		// a moment apart; the later ones at the second Titan start point of the team, on a map that has them
+		if ( i < firstCount )
+			delaythread( 1.3 + i * 0.9 ) CallAITitan( TEAM_SPECTRE, titles[ i % titles.len() ], "titan_stryder", weapons[ i % weapons.len() ], false, 0 )
+		else
+			delaythread( AI_TITAN_SPAWN_DELAY2 + 1.5 + ( i - firstCount ) * 0.9 ) CallAITitan( TEAM_SPECTRE, titles[ i % titles.len() ], "titan_stryder", weapons[ i % weapons.len() ], false, 1 )
+	}
 }
 
 function RespawnCheck( titan, team, title, titanSettings, titanWeapon )
@@ -126,53 +141,17 @@ function CallAITitan( team, title, titanSettings, titanWeapon, isRespawn, spawnp
 	titan.SetTouchTriggers( true )
 
 	titan.SetDefaultSchedule( "SCHED_PATROL_PATH" )
-
-	if ( level.survivalRingCenter != null )
-		thread AITitanRingThink( titan )
 }
 
-// The ring kills an AI Titan that stays outside it SURVIVAL_RING_OOB_TIME seconds, as it kills a player (r1d_border_oob_time):
-// a Titan the closing ring left behind does not keep its place under the limit. RespawnCheck brings it back inside.
-function AITitanRingThink( titan )
-{
-	titan.EndSignal( "OnDeath" )
-	titan.EndSignal( "OnDestroy" )
+// The ring takes the health of an AI Titan outside it as it takes a player's (SurvivalRing_DamageThink in
+// mp/_survival_ring.nut): a Titan the closing ring left behind does not keep its place under the limit. RespawnCheck
+// brings it back inside.
 
-	local outsideSince = null
-	for ( ;; )
-	{
-		wait 1.0
-
-		if ( SurvivalRing_IsInside( titan.GetOrigin() ) )
-		{
-			outsideSince = null
-			continue
-		}
-
-		if ( outsideSince == null )
-		{
-			outsideSince = Time()
-		}
-		else if ( Time() - outsideSince >= SURVIVAL_RING_OOB_TIME )
-		{
-			titan.Die( level.worldspawn, level.worldspawn, { scriptType = DF_INSTANT, damageSourceId = eDamageSourceId.outOfBounds } )
-			return
-		}
-	}
-}
-
-// The limit of the AI Titans on a map with the closing ring: fewer living ones than one for every two survivor teams still in
-// the match, at least one. A team counts while it has a player on it, as the HUD counts it (an eliminated survivor is moved
-// to the Spectre team). The Spectre team's players get no Titan, so its living Titans are the AI ones.
+// The limit of the AI Titans on a map with the closing ring: fewer living ones than one for every AI_TITAN_TEAMS_PER_TITAN
+// survivor teams still in the match (Survival_GetTeamCount), at least one. The Spectre team's players get no Titan, so
+// its living Titans are the AI ones.
 function Survival_AITitanUnderLimit()
 {
-	local teams = {}
-	foreach ( player in GetPlayerArray() )
-	{
-		if ( IsSurvivalTeam( player.GetTeam() ) )
-			teams[ player.GetTeam() ] <- true
-	}
-
 	local titans = 0
 	foreach ( titan in GetNPCArrayByClass( "npc_titan" ) )
 	{
@@ -180,5 +159,5 @@ function Survival_AITitanUnderLimit()
 			titans++
 	}
 
-	return titans < max( 1, teams.len() / 2 )
+	return titans < max( 1, Survival_GetTeamCount() / AI_TITAN_TEAMS_PER_TITAN )
 }

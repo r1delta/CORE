@@ -38,8 +38,14 @@ DefenderPrecache()
 
 function main()
 {
-	if( IsClient() )
+	// once, for this weapon and Survival's copy of it in a regular weapon slot (_survival_loot.nut), whose class runs this
+	// script too
+	if( IsClient() && !( "defenderDestroyCallbacksAdded" in level ) )
+	{
+		level.defenderDestroyCallbacksAdded <- true
 		AddDestroyCallback( "mp_weapon_defender", ClientDestroyCallback_Defender_Stop )
+		AddDestroyCallback( SurvivalLoot_WeaponClass( "mp_weapon_defender" ), ClientDestroyCallback_Defender_Stop )
+	}
 }
 
 function OnWeaponActivate( activateParams )

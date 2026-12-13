@@ -1,30 +1,56 @@
 // Survival's closing ring on a map that lists its points of interest (Kings Canyon), so the teams are not spread over the
-// whole map. It is the R1Delta SDK's world border: the r1d_border_* convars (src/game/shared/worldborder.cpp) and
-// fnf_ring_shrink (autorun/sv_r1delta_worldborder.nut), which draw the ring on the clients, close it smoothly and kill a
-// player who stays outside it longer than r1d_border_oob_time.
+// whole map. It is the R1Delta SDK's world border: the r1d_border_* convars (src/game/shared/worldborder.cpp), which draw
+// the ring on the clients. The world border's out-of-bounds timer (r1d_border_oob_time) is off: outside the ring a player
+// loses health, more in every round, as in Apex Legends (SurvivalRing_DamageThink).
 //
-// The ring is centered on a random point of interest and starts beyond the farthest one, so nobody starts outside. After
-// SURVIVAL_RING_DELAY seconds of play it closes, reaching SURVIVAL_RING_FINAL_RADIUS SURVIVAL_RING_FINAL_TIME seconds before
-// the time limit (at 20 minutes of Kings Canyon's 25): the last minutes are played around the point of interest the evac
-// dropship comes to.
+// The ring is centered on a random point of interest and is set up as the match leaves the waiting for players
+// (SurvivalRing_Setup), sized for the teams in the match then: it starts around the points of interest nearest its center
+// that take a team each (startTeams), so few players are not spread over the whole map, and beyond the farthest point of
+// interest when there are as many teams as starts. The teams start at those points of interest and the crates are put
+// inside the ring. The match waits for its players first (SurvivalRing_DoneWaitingForPlayers), so the ring is not sized for
+// the first ones to finish loading the map.
 //
-// The evac dropship comes to the center of the ring (SurvivalRing_SetupEvac), when a single survivor team is left
+// The ring closes in rounds, as Apex Legends' does (SurvivalRing_Think): in each it stands still, then closes to the round's
+// circle, which lies somewhere inside the one before it. The circles are chosen with the ring (SurvivalRing_SetupRounds):
+// each SURVIVAL_RING_ROUNDS-th root of the way from the radius it starts with to SURVIVAL_RING_FINAL_RADIUS smaller than
+// the one before, the last one on a point of interest. The ring is there SURVIVAL_RING_FINAL_TIME seconds before the time
+// limit (at 20 minutes of Kings Canyon's 25): the last minutes are played around that point of interest. The clients know the
+// round, whether the ring closes, when that changes and the round's circle (level.nv.survivalRing*): they show the countdown
+// and the circle on the maps (client/cl_gamemode_survival_ring.nut).
+//
+// The evac dropship comes to the center of the last circle (SurvivalRing_SetupEvac), when a single survivor team is left
 // (StartSurvival in mp/_gamemode_survival.nut).
 //
-// The convars outlive the level. The ring has its own color, and a level of any other mode that finds that color puts the
-// world border back to the SDK's defaults (SurvivalRing_Clear), as Survival does when the match is decided.
+// The ring has its own wall (SURVIVAL_RING_MATERIAL, materials/r1d/survival_ring_wall.vmt) where the game has the
+// r1d_border_material convar; a game without it draws the world border's grid. Where the game has the
+// r1d_border_glow_width convar, the wall glows where it meets the ground (SURVIVAL_RING_GLOW_WIDTH). The clients draw the
+// ring on the minimap and the fullscreen map too (client/cl_minimap_ring.nut).
+//
+// The convars outlive the level. The ring has its own color, and a level that finds that color puts the world border back
+// to the SDK's defaults (SurvivalRing_Clear), as Survival does when the match is decided: the ring of a match that was left
+// by a map change would kill the players who wait for the next one outside it. The players of that match still have the
+// ring then: the level began without them, and a server does not send them convars that are what it starts with. They are
+// sent the defaults as they come in (SurvivalRing_ClientConnected).
 
 const SURVIVAL_RING_COLOR = "255 120 40"
-const SURVIVAL_RING_DELAY = 90
+const SURVIVAL_RING_MATERIAL = "r1d/survival_ring_wall"
+const SURVIVAL_RING_GLOW_WIDTH = 128		// units behind the wall over which its glow on the ground fades out
+const SURVIVAL_RING_ROUNDS = 5
+const SURVIVAL_RING_ROUNDS_TIME = 1200.0	// seconds the rounds' times (main) add up to: Kings Canyon's time limit less SURVIVAL_RING_FINAL_TIME
 const SURVIVAL_RING_FINAL_TIME = 300		// seconds of play left at the time limit when the ring reaches SURVIVAL_RING_FINAL_RADIUS
-const SURVIVAL_RING_MIN_CLOSE_TIME = 60	// seconds it closes over at least, with a time limit too short for the two above
+const SURVIVAL_RING_MIN_ROUNDS_TIME = 150.0	// seconds the rounds take at least, with a time limit too short for the one above
 const SURVIVAL_RING_FINAL_RADIUS = 2500
-const SURVIVAL_RING_START_MARGIN = 1000	// beyond the edge of the farthest point of interest
-const SURVIVAL_RING_OOB_TIME = 10		// seconds outside the ring before the out-of-bounds timer kills
-const SURVIVAL_RING_SPAWN_MARGIN = 1000	// a spawn point is used only this far inside the ring (about 12 s of its closing)
+const SURVIVAL_RING_CENTER_TRIES = 20		// random places tried for a round's circle
+const SURVIVAL_RING_MOVE_INTERVAL = 0.1	// seconds between two steps of the closing ring
+const SURVIVAL_RING_START_MARGIN = 1000	// beyond the edge of the farthest point of interest it starts around
+const SURVIVAL_RING_MIN_START_TEAMS = 3	// team starts the ring has room for at least: two points of interest or more, so two teams start apart
+const SURVIVAL_RING_WAIT_TIME = 60		// seconds the match waits for players, from the first one who is in
+const SURVIVAL_RING_WAIT_TIME_MAX = 120	// seconds it waits at most, while players it knows of are still loading
+const SURVIVAL_RING_DAMAGE_INTERVAL = 1.5	// seconds between two losses of health outside the ring
+const SURVIVAL_RING_FINAL_DAMAGE = 0.25	// the share of the full health lost each time once the ring is the last circle
+const SURVIVAL_RING_SPAWN_MARGIN = 1000	// a spawn point is used only this far inside the ring
 const SURVIVAL_RING_SPAWN_FALLBACK = 8	// with none inside, the spawn points nearest the ring's center that are tried
-const SURVIVAL_RING_TITAN_DROP_TESTS = 100	// AI nodes inside the ring tried for an AI Titan's drop point
-const SURVIVAL_RING_TITAN_DROP_LEAD = 60		// seconds of closing the ring is still away from an AI Titan's drop point at least
+const SURVIVAL_RING_TITAN_DROP_TESTS = 100	// AI nodes inside the round's circle tried for an AI Titan's drop point
 
 // The evac point: the AI node nearest the ring's center, within SURVIVAL_RING_FINAL_RADIUS, with open sky above a
 // dropship-sized hull and room around it
@@ -39,6 +65,8 @@ const SURVIVAL_RING_SPECTATOR_HEIGHT = 1500	// the evac's spectator camera: abov
 
 function main()
 {
+	Globalize( SurvivalRing_DoneWaitingForPlayers )
+	Globalize( SurvivalRing_Setup )
 	Globalize( SurvivalRing_Start )
 	Globalize( SurvivalRing_Clear )
 	Globalize( SurvivalRing_FilterSpawnpoints )
@@ -49,48 +77,340 @@ function main()
 	Globalize( SurvivalRing_FindTitanDropPoint )
 	Globalize( SurvivalRing_IsInside )
 
-	level.survivalRingCenter <- null
-	level.survivalRingShrinkSpeed <- 0.0	// units of radius a second while the ring closes
+	RegisterSignal( "SurvivalRing_Stop" )
+	AddCallback_OnClientConnected( SurvivalRing_ClientConnected )
+
+	level.survivalRingCenter <- null		// where the ring is now, null without it
+	level.survivalRingRadius <- 0.0
+	level.survivalRingStartPOIs <- null	// the points of interest inside the ring as it starts, once SurvivalRing_Setup has run
+	level.survivalRingRounds <- null		// { center, radius, standTime, closeTime } of each round, once SurvivalRing_Setup has run
+	level.survivalRingRound <- 0			// the round that is on, from 1; 0 before the first one and after the last
+	level.survivalRingWaitStart <- null	// Time() the first player was in
+
+	file.resendDefaults <- false			// the level took away the ring of the match before, EntitiesDidLoad
+
+	// Seconds the ring stands still and seconds it closes in each round, of a match with SURVIVAL_RING_ROUNDS_TIME seconds
+	// for them: SURVIVAL_RING_ROUNDS of them. Another time limit has them longer or shorter by as much.
+	file.roundTimes <- [
+		{ standTime = 90, closeTime = 210 },
+		{ standTime = 150, closeTime = 135 },
+		{ standTime = 135, closeTime = 105 },
+		{ standTime = 120, closeTime = 80 },
+		{ standTime = 105, closeTime = 70 },
+	]
+
+	// The share of its full health a player outside the ring loses every SURVIVAL_RING_DAMAGE_INTERVAL seconds, in each
+	// round. They are Apex Legends' (deathfield_damagePercent_0 to _5 of its playlists, every
+	// DEATHFIELD_DAMAGE_CHECK_STEP_TIME seconds): from full health a player lasts 51 seconds outside the ring in rounds 1
+	// and 2, 15 in round 3, 7.5 in rounds 4 and 5, and 6 once the ring is the last circle.
+	file.roundDamage <- [ 0.03, 0.03, 0.10, 0.20, 0.20 ]
 }
 
 // ServerCommand does not exist yet when main() runs
 function EntitiesDidLoad()
 {
-	if ( GameRules.GetGameMode() != SURVIVAL && GetConVarString( "r1d_border_color" ) == SURVIVAL_RING_COLOR )
+	if ( GetConVarString( "r1d_border_color" ) == SURVIVAL_RING_COLOR )
+	{
 		SurvivalRing_Clear()
+		file.resendDefaults = true
+	}
 }
 
-// pois: level.pointsOfInterest (mp/spawn.nut), { center, radius } each
-function SurvivalRing_Start( pois )
+// A player is in. Until the match has its own ring, he may still have the one the level took away.
+function SurvivalRing_ClientConnected( player )
+{
+	if ( file.resendDefaults && level.survivalRingCenter == null )
+		thread SurvivalRing_ResendDefaults()
+}
+
+// A convar is sent to the players when it changes: every one the ring sets changes and gets its default again. The world
+// border is off in between.
+function SurvivalRing_ResendDefaults()
+{
+	ServerCommand( "r1d_border_enable 0; r1d_border_shape 1; r1d_border_center_x 1; r1d_border_center_y 1; r1d_border_radius 12001; r1d_border_pushback 0; r1d_border_oob_time 0" +
+		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"; r1d_border_material " + SURVIVAL_RING_MATERIAL + "; r1d_border_glow_width " + SURVIVAL_RING_GLOW_WIDTH )
+
+	wait 0.1
+
+	if ( level.survivalRingCenter == null )
+		SurvivalRing_SetDefaults()
+}
+
+// DoneWaitingForPlayers (mp/_gamestate.nut) for Survival with the ring. The match starts SURVIVAL_RING_WAIT_TIME seconds
+// after the first player is in, later while players the server knows of are still loading, and SURVIVAL_RING_WAIT_TIME_MAX
+// seconds after him at the latest. The players see the countdown (level.nv.connectionTimeout). When everyone has left, the
+// wait starts again with the next player.
+function SurvivalRing_DoneWaitingForPlayers( connectedPlayersCount )
+{
+	if ( connectedPlayersCount < 1 )
+	{
+		if ( level.survivalRingWaitStart != null )
+		{
+			level.survivalRingWaitStart = null
+			level.nv.connectionTimeout = 0
+		}
+		return false
+	}
+
+	local now = Time()
+	if ( level.survivalRingWaitStart == null )
+	{
+		level.survivalRingWaitStart = now
+		level.nv.connectionTimeout = now + SURVIVAL_RING_WAIT_TIME
+	}
+
+	local waited = now - level.survivalRingWaitStart
+	if ( waited < SURVIVAL_RING_WAIT_TIME )
+		return false
+	if ( waited >= SURVIVAL_RING_WAIT_TIME_MAX )
+		return true
+
+	if ( GetConnectingAndConnectedPlayerArray().len() + GetPendingClientsCount() <= connectedPlayersCount )
+		return true
+
+	// the countdown goes on to the longest wait
+	local timeout = level.survivalRingWaitStart + SURVIVAL_RING_WAIT_TIME_MAX
+	if ( level.nv.connectionTimeout != timeout )
+		level.nv.connectionTimeout = timeout
+	return false
+}
+
+// pois: level.pointsOfInterest (mp/spawn.nut), { center, radius, startTeams } each; teams: the survivor teams in the match.
+// The ring starts around the points of interest nearest its center, by their far edge, that take the teams between them, and
+// SURVIVAL_RING_MIN_START_TEAMS at least: all of them when there are that many teams.
+function SurvivalRing_Setup( pois, teams )
 {
 	local center = Random( pois ).center
-	level.survivalRingCenter = center
-	local startRadius = 0.0
+	local reach = []
 	foreach ( poi in pois )
-		startRadius = max( startRadius, Distance2D( center, poi.center ) + poi.radius )
+		reach.append( { poi = poi, dist = Distance2D( center, poi.center ) + poi.radius } )
+	reach.sort( SurvivalRing_CompareDist )
+
+	local teamStarts = max( teams, SURVIVAL_RING_MIN_START_TEAMS )
+	local startPOIs = []
+	local startRadius = 0.0
+	local capacity = 0
+	foreach ( entry in reach )
+	{
+		startPOIs.append( entry.poi )
+		startRadius = entry.dist
+		capacity += entry.poi.startTeams
+		if ( capacity >= teamStarts )
+			break
+	}
 	startRadius += SURVIVAL_RING_START_MARGIN
 
+	level.survivalRingCenter = center
+	level.survivalRingRadius = startRadius
+	level.survivalRingStartPOIs = startPOIs
+	SurvivalRing_SetupRounds( startPOIs )
+
 	ServerCommand( "r1d_border_enable 1; r1d_border_shape 1; r1d_border_center_x " + center.x.tointeger() + "; r1d_border_center_y " + center.y.tointeger() +
-		"; r1d_border_radius " + startRadius.tointeger() + "; r1d_border_pushback 0; r1d_border_oob_time " + SURVIVAL_RING_OOB_TIME +
-		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"" )
-	local duration = max( ( GetTimeLimit_ForGameMode() * 60.0 ).tointeger() - SURVIVAL_RING_FINAL_TIME - SURVIVAL_RING_DELAY, SURVIVAL_RING_MIN_CLOSE_TIME )
-	ServerCommand( "fnf_ring_shrink " + SURVIVAL_RING_FINAL_RADIUS + " " + duration + " " + SURVIVAL_RING_DELAY )
-	level.survivalRingShrinkSpeed = ( startRadius - SURVIVAL_RING_FINAL_RADIUS ) / duration
+		"; r1d_border_radius " + startRadius.tointeger() + "; r1d_border_pushback 0; r1d_border_oob_time 0" +
+		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"; r1d_border_material " + SURVIVAL_RING_MATERIAL + "; r1d_border_glow_width " + SURVIVAL_RING_GLOW_WIDTH )
+
+	printt( "Survival: the ring starts on (" + center.x.tointeger() + ", " + center.y.tointeger() + ") with radius " + startRadius.tointeger() + ", around " + startPOIs.len() + " of " + pois.len() + " points of interest (" + capacity + " team starts) for " + teams + " teams" )
+}
+
+// The circles the ring closes to, round by round (level.survivalRingRounds), from where it is now. Every circle is inside
+// the one before it and has the last one inside it. The last one is centered on one of startPOIs, the points of interest
+// inside the ring.
+function SurvivalRing_SetupRounds( startPOIs )
+{
+	local center = level.survivalRingCenter
+	local radius = level.survivalRingRadius
+
+	local finalCenters = []
+	foreach ( poi in startPOIs )
+	{
+		if ( Distance2D( poi.center, center ) <= radius - SURVIVAL_RING_FINAL_RADIUS )
+			finalCenters.append( poi.center )
+	}
+	local finalCenter = Random( finalCenters )
+
+	local timeScale = max( GetTimeLimit_ForGameMode() * 60.0 - SURVIVAL_RING_FINAL_TIME, SURVIVAL_RING_MIN_ROUNDS_TIME ) / SURVIVAL_RING_ROUNDS_TIME
+	local radiusScale = pow( SURVIVAL_RING_FINAL_RADIUS / radius, 1.0 / SURVIVAL_RING_ROUNDS )
+	local rounds = []
+	local text = ""
+	foreach ( index, times in file.roundTimes )
+	{
+		local last = index == SURVIVAL_RING_ROUNDS - 1
+		local roundRadius = last ? SURVIVAL_RING_FINAL_RADIUS.tofloat() : radius * radiusScale
+		local roundCenter = last ? finalCenter : SurvivalRing_PickRoundCenter( center, radius, roundRadius, finalCenter )
+		rounds.append( { center = roundCenter, radius = roundRadius, standTime = times.standTime * timeScale, closeTime = times.closeTime * timeScale } )
+		text += " " + ( index + 1 ) + ": " + roundRadius.tointeger() + " on (" + roundCenter.x.tointeger() + ", " + roundCenter.y.tointeger() + ") " +
+			Distance2D( roundCenter, center ).tointeger() + " away, after " + ( times.standTime * timeScale ).tointeger() + " s over " + ( times.closeTime * timeScale ).tointeger() + " s;"
+
+		center = roundCenter
+		radius = roundRadius
+	}
+	level.survivalRingRounds = rounds
+
+	printt( "Survival: the ring's rounds, radius and center:" + text )
+}
+
+// A random center for a round's circle of roundRadius: inside the circle before it (center, radius), with the last circle
+// around finalCenter inside it. Without luck, the place nearest finalCenter that is.
+function SurvivalRing_PickRoundCenter( center, radius, roundRadius, finalCenter )
+{
+	local reach = radius - roundRadius
+	local finalReach = roundRadius - SURVIVAL_RING_FINAL_RADIUS
+	for ( local i = 0; i < SURVIVAL_RING_CENTER_TRIES; i++ )
+	{
+		local angle = RandomFloat( 0, 2.0 * PI )
+		local dist = reach * sqrt( RandomFloat( 0, 1 ) )
+		local pos = Vector( center.x + cos( angle ) * dist, center.y + sin( angle ) * dist, center.z )
+		if ( Distance2D( pos, finalCenter ) <= finalReach )
+			return pos
+	}
+
+	local dist = Distance2D( center, finalCenter )
+	if ( dist <= reach )
+		return finalCenter
+
+	return center + ( finalCenter - center ) * ( reach / dist )
+}
+
+// The match begins: the ring's rounds
+function SurvivalRing_Start()
+{
+	thread SurvivalRing_Think()
+	thread SurvivalRing_DamageThink()
 
 	// SurvivalEvacMain runs it before it looks for the evac point
 	Evac_SetRoundEndSetupFunc( SurvivalRing_SetupEvac )
-
-	printt( "Survival: the ring closes on (" + center.x.tointeger() + ", " + center.y.tointeger() + ") from radius " + startRadius.tointeger() + " to " + SURVIVAL_RING_FINAL_RADIUS + " over " + duration + " s, after " + SURVIVAL_RING_DELAY + " s" )
 }
 
-// The evac point and the space node at the ring's center. Without a place for the dropship there is no evac.
+// The rounds, until the ring is the last circle or is taken away (SurvivalRing_Clear)
+function SurvivalRing_Think()
+{
+	level.ent.EndSignal( "SurvivalRing_Stop" )
+
+	OnThreadEnd(
+		function() : ()
+		{
+			level.survivalRingRound = 0
+			level.nv.survivalRingRound = 0
+			level.nv.survivalRingClosing = false
+			level.nv.survivalRingRoundRadius = 0.0
+		}
+	)
+
+	foreach ( index, round in level.survivalRingRounds )
+	{
+		level.survivalRingRound = index + 1
+		level.nv.survivalRingRoundX = round.center.x
+		level.nv.survivalRingRoundY = round.center.y
+		level.nv.survivalRingRoundRadius = round.radius
+		level.nv.survivalRingClosing = false
+		level.nv.survivalRingChangeTime = Time() + round.standTime
+		level.nv.survivalRingRound = index + 1
+		printt( "Survival: ring round " + ( index + 1 ) + ", the ring closes in " + round.standTime.tointeger() + " s" )
+
+		wait round.standTime
+
+		local fromCenter = level.survivalRingCenter
+		local fromRadius = level.survivalRingRadius
+		local startTime = Time()
+		level.nv.survivalRingChangeTime = startTime + round.closeTime
+		level.nv.survivalRingClosing = true
+		printt( "Survival: ring round " + ( index + 1 ) + ", the ring closes from radius " + fromRadius.tointeger() + " to " + round.radius.tointeger() + " over " + round.closeTime.tointeger() + " s" )
+
+		for ( ;; )
+		{
+			local frac = min( ( Time() - startTime ) / round.closeTime, 1.0 )
+			SurvivalRing_Move( fromCenter + ( round.center - fromCenter ) * frac, fromRadius + ( round.radius - fromRadius ) * frac )
+			if ( frac >= 1.0 )
+				break
+
+			wait SURVIVAL_RING_MOVE_INTERVAL
+		}
+	}
+
+	printt( "Survival: the ring is the last circle" )
+}
+
+// The ring's damage, until the ring is taken away (SurvivalRing_Clear): every SURVIVAL_RING_DAMAGE_INTERVAL seconds each
+// living player and Titan outside the ring loses the round's share of its full health. Whatever its health, it lasts as
+// long there as a player of Apex Legends does.
+function SurvivalRing_DamageThink()
+{
+	level.ent.EndSignal( "SurvivalRing_Stop" )
+
+	for ( ;; )
+	{
+		wait SURVIVAL_RING_DAMAGE_INTERVAL
+
+		local round = level.survivalRingRound
+		local share = round >= 1 ? file.roundDamage[ round - 1 ] : SURVIVAL_RING_FINAL_DAMAGE
+
+		foreach ( player in GetPlayerArray() )
+		{
+			if ( IsAlive( player ) && !player.IsNoclipping() )
+				SurvivalRing_Damage( player, share )
+		}
+
+		// the Titans without a Pilot in them: the AI Titans, and the players' own
+		foreach ( titan in GetNPCArrayByClass( "npc_titan" ) )
+		{
+			if ( IsAlive( titan ) )
+				SurvivalRing_Damage( titan, share )
+		}
+	}
+}
+
+// Health is lost in whole points: what is left of the share is kept for the next time (ent.s.survivalRingDamageLeft)
+function SurvivalRing_Damage( ent, share )
+{
+	if ( !( "survivalRingDamageLeft" in ent.s ) )
+		ent.s.survivalRingDamageLeft <- 0.0
+
+	if ( SurvivalRing_IsInside( ent.GetOrigin() ) )
+	{
+		ent.s.survivalRingDamageLeft = 0.0
+		return
+	}
+
+	local damage = ent.GetMaxHealth() * share + ent.s.survivalRingDamageLeft
+	local points = ( damage + 0.001 ).tointeger()
+	ent.s.survivalRingDamageLeft = damage - points
+	if ( points < 1 )
+		return
+
+	// a Titan's shield does not keep the ring off its hull
+	if ( ent.IsTitan() )
+	{
+		local soul = ent.GetTitanSoul()
+		if ( IsValid( soul ) )
+			soul.SetShieldHealth( 0 )
+	}
+
+	ent.TakeDamage( points, level.worldspawn, level.worldspawn, { origin = ent.GetOrigin(), scriptType = DF_NO_INDICATOR | DF_STOPS_TITAN_REGEN, damageSourceId = eDamageSourceId.outOfBounds } )
+}
+
+function SurvivalRing_Move( center, radius )
+{
+	level.survivalRingCenter = center
+	level.survivalRingRadius = radius
+	ServerCommand( "r1d_border_radius " + format( "%.1f", radius ) + "; r1d_border_center_x " + format( "%.1f", center.x ) + "; r1d_border_center_y " + format( "%.1f", center.y ) )
+}
+
+// The ring's radius now: the convar only has it the frame after ServerCommand, and the teams spawn in the frame of
+// SurvivalRing_Setup
+function SurvivalRing_GetRadius()
+{
+	return level.survivalRingRadius
+}
+
+// The evac point and the space node at the center of the ring's last circle. Without a place for the dropship there is no evac.
 function SurvivalRing_SetupEvac()
 {
-	local center = level.survivalRingCenter
+	local rounds = level.survivalRingRounds
+	local center = rounds[ rounds.len() - 1 ].center
 	local pos = SurvivalRing_FindEvacPoint( center )
 	if ( pos == null )
 	{
-		printt( "Survival: no room for the evac dropship near the ring's center " + center )
+		printt( "Survival: no room for the evac dropship near the center of the ring's last circle " + center )
 		return
 	}
 
@@ -101,7 +421,7 @@ function SurvivalRing_SetupEvac()
 	local spaceY = max( -SURVIVAL_RING_SPACE_NODE_MAX_XY, min( SURVIVAL_RING_SPACE_NODE_MAX_XY, pos.y ) )
 	Evac_SetSpaceNode( CreateInfoTarget( Vector( spaceX, spaceY, SURVIVAL_RING_SPACE_NODE_HEIGHT ), Vector( 0, 0, 0 ), "survival_ring_space_node" ) )
 
-	printt( "Survival: the evac dropship comes to " + pos + ", " + Distance2D( pos, center ).tointeger() + " from the ring's center" )
+	printt( "Survival: the evac dropship comes to " + pos + ", " + Distance2D( pos, center ).tointeger() + " from the center of the ring's last circle" )
 }
 
 // Brush-only traces: the survivors, AI and Titans gathered at the ring's center by the epilogue do not block the dropship's place
@@ -162,8 +482,8 @@ function SurvivalRing_FilterSpawnpoints( spawnpoints )
 	if ( level.survivalRingCenter == null )
 		return spawnpoints
 
-	local center = Vector( GetConVarFloat( "r1d_border_center_x" ), GetConVarFloat( "r1d_border_center_y" ), 0 )
-	local maxDist = GetConVarFloat( "r1d_border_radius" ) - SURVIVAL_RING_SPAWN_MARGIN
+	local center = level.survivalRingCenter
+	local maxDist = SurvivalRing_GetRadius() - SURVIVAL_RING_SPAWN_MARGIN
 	local inside = []
 	foreach ( spawnpoint in spawnpoints )
 	{
@@ -179,13 +499,19 @@ function SurvivalRing_FilterSpawnpoints( spawnpoints )
 	return nearest
 }
 
-// A drop point for an AI Titan (mp/_gamemode_survival_ai_titan.nut): a random AI node inside the ring as it will be
-// SURVIVAL_RING_TITAN_DROP_LEAD seconds later, SURVIVAL_RING_SPAWN_MARGIN from that edge, where a Titan can land as at a
-// player's Titanfall (GetTitanReplacementPoint). Null when none of the SURVIVAL_RING_TITAN_DROP_TESTS tried is.
+// A drop point for an AI Titan (mp/_gamemode_survival_ai_titan.nut): a random AI node inside the round's circle, which the
+// ring closes to next (the ring itself outside the rounds), SURVIVAL_RING_SPAWN_MARGIN from its edge, where a Titan can
+// land as at a player's Titanfall (GetTitanReplacementPoint). Null when none of the SURVIVAL_RING_TITAN_DROP_TESTS tried is.
 function SurvivalRing_FindTitanDropPoint()
 {
-	local center = Vector( GetConVarFloat( "r1d_border_center_x" ), GetConVarFloat( "r1d_border_center_y" ), 0 )
-	local radius = max( GetConVarFloat( "r1d_border_radius" ) - level.survivalRingShrinkSpeed * SURVIVAL_RING_TITAN_DROP_LEAD, SURVIVAL_RING_FINAL_RADIUS )
+	local center = level.survivalRingCenter
+	local radius = level.survivalRingRadius
+	if ( level.survivalRingRound > 0 )
+	{
+		local round = level.survivalRingRounds[ level.survivalRingRound - 1 ]
+		center = round.center
+		radius = round.radius
+	}
 	local maxDist = radius - SURVIVAL_RING_SPAWN_MARGIN
 	local candidates = []
 	local nodeCount = GetNodeCount()
@@ -213,20 +539,25 @@ function SurvivalRing_FindTitanDropPoint()
 	return null
 }
 
-// Whether a position is inside the ring; everywhere without it
-function SurvivalRing_IsInside( origin )
+// Whether a position is inside the ring, margin from its edge; everywhere without it
+function SurvivalRing_IsInside( origin, margin = 0 )
 {
 	if ( level.survivalRingCenter == null )
 		return true
 
-	local center = Vector( GetConVarFloat( "r1d_border_center_x" ), GetConVarFloat( "r1d_border_center_y" ), 0 )
-	return Distance2D( origin, center ) <= GetConVarFloat( "r1d_border_radius" )
+	return Distance2D( origin, level.survivalRingCenter ) <= SurvivalRing_GetRadius() - margin
 }
 
-// the SDK's defaults of what SurvivalRing_Start changes (worldborder.cpp)
+// Stops the rounds and takes the ring away
 function SurvivalRing_Clear()
 {
-	ServerCommand( "fnf_ring_shrink stop" )
-	ServerCommand( "r1d_border_enable -1; r1d_border_shape 0; r1d_border_center_x 0; r1d_border_center_y 0; r1d_border_radius 12000; r1d_border_pushback 1; r1d_border_oob_time 5; r1d_border_color \"0 200 255\"" )
+	level.ent.Signal( "SurvivalRing_Stop" )
+	SurvivalRing_SetDefaults()
 	level.survivalRingCenter = null
+}
+
+// the SDK's defaults of what SurvivalRing_Setup changes (worldborder.cpp)
+function SurvivalRing_SetDefaults()
+{
+	ServerCommand( "r1d_border_enable -1; r1d_border_shape 0; r1d_border_center_x 0; r1d_border_center_y 0; r1d_border_radius 12000; r1d_border_pushback 1; r1d_border_oob_time 5; r1d_border_color \"0 200 255\"; r1d_border_material r1d/worldborder_grid; r1d_border_glow_width 0" )
 }

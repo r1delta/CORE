@@ -36,6 +36,8 @@
 
 // New hud elements added by r1delta
 #base "delta_hud.res"
+#base "minimap_ring_hud.res"
+#base "survival_hud.res"
 
 // The original tf1 hud
 #base "obituary.res"

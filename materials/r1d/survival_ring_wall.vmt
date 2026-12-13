@@ -1,0 +1,27 @@
+"UnlitTwoTexture"
+{
+	"$basetexture" "r1d/survival_ring_hex"
+	"$texture2" "r1d/survival_ring_flow"
+	"$basetexturetransform" "center .5 .5 scale .2 .2 rotate 0 translate 0 0"
+	"$addlayers" "1"
+	"$layercolor1" "[3.5 3.5 3.5]"
+	"$layeralpha1" "0.26"
+	"$layercolor2" "[1.2 1.2 1.2]"
+	"$layeralpha2" "0.10"
+	"$translucent" "1"
+	"$alpha" "0.6"
+	"$nocull" "1"
+	"$vertexcolor" "1"
+	"$vertexalpha" "1"
+	"$ignorez" "0"
+	"$nofog" "1"
+	"Proxies"
+	{
+		"TextureScroll"
+		{
+			"texturescrollvar" "$texture2transform"
+			"texturescrollrate" "0.22"
+			"texturescrollangle" "90"
+		}
+	}
+}

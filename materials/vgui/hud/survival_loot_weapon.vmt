@@ -1,0 +1,5 @@
+"Basic"
+{
+	"$basetexture" "vgui/hud/survival_loot_weapon"
+	"$translucent" "1"
+}

@@ -15,4 +15,7 @@ weaponscripts
 	"file"	"mp_weapon_throwing_knife"
 	"file"	"mp_ability_transfer"
 	"file"	"mp_ability_teleport"
+	"file"	"mp_weapon_survival_mgl"
+	"file"	"mp_weapon_survival_smr"
+	"file"	"mp_weapon_survival_defender"
 }

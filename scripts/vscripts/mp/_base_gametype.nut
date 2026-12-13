@@ -3734,7 +3734,8 @@ if ( !reloadingScripts )
 
 function CodeCallback_GetWeaponDamageSourceId( weapon )
 {
-	local classname = weapon.GetClassname()
+	// Survival's anti-Titan weapons in a regular weapon slot are the weapons they copy (_survival_loot.nut)
+	local classname = SurvivalLoot_WeaponRef( weapon.GetClassname() )
 
 	//Assert( classname in getconsttable().eDamageSourceId, classname + " not added to eDamageSourceId enum" )
 	//if ( classname in level.megaMaps )

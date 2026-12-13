@@ -1,156 +1,148 @@
 Resource/UI/delta_hud.res
 {
-	// Survival (cl_gamemode_survival_hud.nut): the left side readout, top to bottom: own health and lives, team XP and level,
-	// teams and survivors left, the teammates (one row each, two for a team of three) with the time until that player respawns
-	SurvivalMyHPLabel
+	// Survival (cl_gamemode_survival_hud.nut): at the top right, under the game's version, three dark chips side by side:
+	// the players the local player has killed after a skull, the teams left, and the survivors left before the scoreboard's
+	// Pilot icon. They are flat; the rest of Survival's HUD is the cockpit's (scripts/screens/survival_hud.res).
+	// An offset of a pinned element goes away from the corner of the sibling it is pinned to. An image does not pin to the
+	// safe area here, a label does: the survivors' number is where the chips hang.
+	SurvivalAlivePilotLabel
 	{
 		ControlName				Label
-		xpos					30
-		ypos					162
+		xpos					-25
+		ypos					-14
 		zpos					1000
-		wide					400
-		tall					20
+		wide					24
+		tall					23
 		visible					0
 		font					HudFontMed
 		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
+		textAlignment			east
 		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		1
 	}
 
-	SurvivalTeamPointLabel
+	SurvivalAlivePilotBG
 	{
-		ControlName				Label
-		zpos					1000
-		wide					400
-		tall					18
+		ControlName				ImagePanel
+		xpos					25
+		zpos					999
+		wide					52
+		tall					23
 		visible					0
-		font					HudFontMedSmall
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 255 255 255"
+		image					HUD/white
+		scaleImage				1
+		drawColor				"0 0 0 140"
 
-		pin_to_sibling				SurvivalMyHPLabel
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
+		pin_to_sibling				SurvivalAlivePilotLabel
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		1
+	}
+
+	SurvivalAlivePilotIcon
+	{
+		ControlName				ImagePanel
+		xpos					-3
+		ypos					-1
+		zpos					1000
+		wide					21
+		tall					21
+		visible					0
+		image					../ui/menu/scoreboard/sb_icon_pilot_kills
+		scaleImage				1
+		drawColor				"255 255 255 255"
+
+		pin_to_sibling				SurvivalAlivePilotBG
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		1
+	}
+
+	SurvivalAliveTeamBG
+	{
+		ControlName				ImagePanel
+		xpos					4
+		zpos					999
+		wide					110
+		tall					23
+		visible					0
+		image					HUD/white
+		scaleImage				1
+		drawColor				"0 0 0 140"
+
+		pin_to_sibling				SurvivalAlivePilotBG
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		0
 	}
 
 	SurvivalAliveTeamLabel
 	{
 		ControlName				Label
 		zpos					1000
-		wide					400
-		tall					15
+		wide					110
+		tall					23
 		visible					0
-		font					HudFontMedSmall
+		font					HudFontMed
 		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
+		textAlignment			center
 		allCaps					1
 		fgcolor_override		"255 255 255 255"
 
-		pin_to_sibling				SurvivalTeamPointLabel
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
+		pin_to_sibling				SurvivalAliveTeamBG
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
 	}
 
-	SurvivalAlivePilotLabel
+	SurvivalKillsBG
 	{
-		ControlName				Label
-		zpos					1000
-		wide					400
-		tall					15
+		ControlName				ImagePanel
+		xpos					4
+		zpos					999
+		wide					52
+		tall					23
 		visible					0
-		font					HudFontMedSmall
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 255 255 255"
+		image					HUD/white
+		scaleImage				1
+		drawColor				"0 0 0 140"
 
-		pin_to_sibling				SurvivalAliveTeamLabel
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
+		pin_to_sibling				SurvivalAliveTeamBG
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		0
 	}
 
-	SurvivalTeamMemberLabel_0
+	SurvivalKillsIcon
+	{
+		ControlName				ImagePanel
+		xpos					-3
+		ypos					-1
+		zpos					1000
+		wide					21
+		tall					21
+		visible					0
+		image					../ui/menu/scoreboard/sb_icon_deaths
+		scaleImage				1
+		drawColor				"255 255 255 255"
+
+		pin_to_sibling				SurvivalKillsBG
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	SurvivalKillsLabel
 	{
 		ControlName				Label
-		ypos					4
+		xpos					3
 		zpos					1000
-		wide					400
-		tall					25
+		wide					24
+		tall					21
 		visible					0
 		font					HudFontMed
 		labelText				""
 		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
 		fgcolor_override		"255 255 255 255"
 
-		pin_to_sibling				SurvivalAlivePilotLabel
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
-	}
-
-	SurvivalTeamMemberTimer_0
-	{
-		ControlName				Label
-		xpos					10
-		zpos					1000
-		wide					400
-		tall					25
-		visible					0
-		font					HudFontMed
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 0 0 255"
-
-		pin_to_sibling				SurvivalTeamMemberLabel_0
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		1
-	}
-
-	SurvivalTeamMemberLabel_1
-	{
-		ControlName				Label
-		zpos					1000
-		wide					400
-		tall					25
-		visible					0
-		font					HudFontMed
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 255 255 255"
-
-		pin_to_sibling				SurvivalTeamMemberLabel_0
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
-	}
-
-	SurvivalTeamMemberTimer_1
-	{
-		ControlName				Label
-		xpos					10
-		zpos					1000
-		wide					400
-		tall					25
-		visible					0
-		font					HudFontMed
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 0 0 255"
-
-		pin_to_sibling				SurvivalTeamMemberLabel_1
+		pin_to_sibling				SurvivalKillsIcon
 		pin_corner_to_sibling		0
 		pin_to_sibling_corner		1
 	}
@@ -175,7 +167,78 @@ Resource/UI/delta_hud.res
 		pin_to_sibling_corner		6
 	}
 
-	// Survival (cl_gamemode_survival_item.nut): world icon and distance of an item crate, one pair per crate that can be marked at once
+	// Survival: under the announcement that the local player is a Spectre (its subtext ends about 54 above the centre),
+	// what his two abilities do, each after the key it is on. Their own labels: the announcement's second subtext wraps,
+	// which the key icons do not work with.
+	SurvivalSpectreHelp_0
+	{
+		ControlName				Label
+		xpos					0
+		ypos					-46
+		zpos					3500
+		wide					600
+		tall					16
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+	SurvivalSpectreHelp_1
+	{
+		ControlName				Label
+		xpos					0
+		ypos					-28
+		zpos					3500
+		wide					600
+		tall					16
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+
+	// Survival (cl_gamemode_survival_item.nut ShowLifeSplash): "+1 Life", centred just above the XP splashes (whose first
+	// line is about 107 below the centre), in their font with its glow behind
+	SurvivalLifeSplash
+	{
+		ControlName				Label
+		xpos					c-200
+		ypos					c82
+		zpos					101
+		wide					400
+		tall					20
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+	}
+	SurvivalLifeSplashGlow
+	{
+		ControlName				Label
+		xpos					c-200
+		ypos					c82
+		zpos					100
+		wide					400
+		tall					20
+		visible					0
+		font					HudFontMedSmallGlow
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+	}
+
+	// Survival (cl_gamemode_survival_item.nut): world icon and distance of a spawn point's loot, one pair per item that can be marked at once
 	SurvivalItemIcon_0
 	{
 		ControlName			ImagePanel
@@ -451,6 +514,153 @@ Resource/UI/delta_hud.res
 		textAlignment		center
 		fgcolor_override	"255 255 255 255"
 		zpos				240
+	}
+
+	// Survival (cl_gamemode_survival_item.nut): the picture over a sight or a mod lying nearby, which is small on the ground
+	SurvivalLootIcon_0
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_1
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_2
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_3
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_4
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_5
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_6
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_7
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+
+	// Survival (cl_gamemode_survival_item.nut): what use does with the loot item the player looks at, under the crosshair,
+	// and under it what the item has on it, goes on or replaces
+	SurvivalLootPrompt
+	{
+		ControlName				Label
+		xpos					0
+		ypos					34
+		zpos					240
+		wide					512
+		tall					18
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+	SurvivalLootPromptLine_0
+	{
+		ControlName				Label
+		xpos					0
+		ypos					50
+		zpos					240
+		wide					512
+		tall					12
+		visible					0
+		font					HudFontSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+	SurvivalLootPromptLine_1
+	{
+		ControlName				Label
+		xpos					0
+		ypos					62
+		zpos					240
+		wide					512
+		tall					12
+		visible					0
+		font					HudFontSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
 	}
 
 	// Fix script error
