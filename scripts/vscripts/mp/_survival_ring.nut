@@ -1,7 +1,7 @@
 // Survival's closing ring on a map that lists its points of interest (Kings Canyon), so the teams are not spread over the
 // whole map. It is the R1Delta SDK's world border: the r1d_border_* convars (src/game/shared/worldborder.cpp), which draw
-// the ring on the clients, and autorun/sv_r1delta_worldborder.nut, which kills a player who stays outside it longer than
-// r1d_border_oob_time.
+// the ring on the clients. The world border's out-of-bounds timer (r1d_border_oob_time) is off: outside the ring a player
+// loses health, more in every round, as in Apex Legends (SurvivalRing_DamageThink).
 //
 // The ring is centered on a random point of interest and is set up as the match leaves the waiting for players
 // (SurvivalRing_Setup), sized for the teams in the match then: it starts around the points of interest nearest its center
@@ -22,8 +22,9 @@
 // (StartSurvival in mp/_gamemode_survival.nut).
 //
 // The ring has its own wall (SURVIVAL_RING_MATERIAL, materials/r1d/survival_ring_wall.vmt) where the game has the
-// r1d_border_material convar; a game without it draws the world border's grid. The clients draw the ring on the minimap
-// and the fullscreen map too (client/cl_minimap_ring.nut).
+// r1d_border_material convar; a game without it draws the world border's grid. Where the game has the
+// r1d_border_glow_width convar, the wall glows where it meets the ground (SURVIVAL_RING_GLOW_WIDTH). The clients draw the
+// ring on the minimap and the fullscreen map too (client/cl_minimap_ring.nut).
 //
 // The convars outlive the level. The ring has its own color, and a level that finds that color puts the world border back
 // to the SDK's defaults (SurvivalRing_Clear), as Survival does when the match is decided: the ring of a match that was left
@@ -33,6 +34,7 @@
 
 const SURVIVAL_RING_COLOR = "255 120 40"
 const SURVIVAL_RING_MATERIAL = "r1d/survival_ring_wall"
+const SURVIVAL_RING_GLOW_WIDTH = 128		// units behind the wall over which its glow on the ground fades out
 const SURVIVAL_RING_ROUNDS = 5
 const SURVIVAL_RING_ROUNDS_TIME = 1200.0	// seconds the rounds' times (main) add up to: Kings Canyon's time limit less SURVIVAL_RING_FINAL_TIME
 const SURVIVAL_RING_FINAL_TIME = 300		// seconds of play left at the time limit when the ring reaches SURVIVAL_RING_FINAL_RADIUS
@@ -44,7 +46,8 @@ const SURVIVAL_RING_START_MARGIN = 1000	// beyond the edge of the farthest point
 const SURVIVAL_RING_MIN_START_TEAMS = 3	// team starts the ring has room for at least: two points of interest or more, so two teams start apart
 const SURVIVAL_RING_WAIT_TIME = 60		// seconds the match waits for players, from the first one who is in
 const SURVIVAL_RING_WAIT_TIME_MAX = 120	// seconds it waits at most, while players it knows of are still loading
-const SURVIVAL_RING_OOB_TIME = 10		// seconds outside the ring before the out-of-bounds timer kills
+const SURVIVAL_RING_DAMAGE_INTERVAL = 1.5	// seconds between two losses of health outside the ring
+const SURVIVAL_RING_FINAL_DAMAGE = 0.25	// the share of the full health lost each time once the ring is the last circle
 const SURVIVAL_RING_SPAWN_MARGIN = 1000	// a spawn point is used only this far inside the ring
 const SURVIVAL_RING_SPAWN_FALLBACK = 8	// with none inside, the spawn points nearest the ring's center that are tried
 const SURVIVAL_RING_TITAN_DROP_TESTS = 100	// AI nodes inside the round's circle tried for an AI Titan's drop point
@@ -95,6 +98,12 @@ function main()
 		{ standTime = 120, closeTime = 80 },
 		{ standTime = 105, closeTime = 70 },
 	]
+
+	// The share of its full health a player outside the ring loses every SURVIVAL_RING_DAMAGE_INTERVAL seconds, in each
+	// round. They are Apex Legends' (deathfield_damagePercent_0 to _5 of its playlists, every
+	// DEATHFIELD_DAMAGE_CHECK_STEP_TIME seconds): from full health a player lasts 51 seconds outside the ring in rounds 1
+	// and 2, 15 in round 3, 7.5 in rounds 4 and 5, and 6 once the ring is the last circle.
+	file.roundDamage <- [ 0.03, 0.03, 0.10, 0.20, 0.20 ]
 }
 
 // ServerCommand does not exist yet when main() runs
@@ -118,8 +127,8 @@ function SurvivalRing_ClientConnected( player )
 // border is off in between.
 function SurvivalRing_ResendDefaults()
 {
-	ServerCommand( "r1d_border_enable 0; r1d_border_shape 1; r1d_border_center_x 1; r1d_border_center_y 1; r1d_border_radius 12001; r1d_border_pushback 0; r1d_border_oob_time " + SURVIVAL_RING_OOB_TIME +
-		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"; r1d_border_material " + SURVIVAL_RING_MATERIAL )
+	ServerCommand( "r1d_border_enable 0; r1d_border_shape 1; r1d_border_center_x 1; r1d_border_center_y 1; r1d_border_radius 12001; r1d_border_pushback 0; r1d_border_oob_time 0" +
+		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"; r1d_border_material " + SURVIVAL_RING_MATERIAL + "; r1d_border_glow_width " + SURVIVAL_RING_GLOW_WIDTH )
 
 	wait 0.1
 
@@ -197,8 +206,8 @@ function SurvivalRing_Setup( pois, teams )
 	SurvivalRing_SetupRounds( startPOIs )
 
 	ServerCommand( "r1d_border_enable 1; r1d_border_shape 1; r1d_border_center_x " + center.x.tointeger() + "; r1d_border_center_y " + center.y.tointeger() +
-		"; r1d_border_radius " + startRadius.tointeger() + "; r1d_border_pushback 0; r1d_border_oob_time " + SURVIVAL_RING_OOB_TIME +
-		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"; r1d_border_material " + SURVIVAL_RING_MATERIAL )
+		"; r1d_border_radius " + startRadius.tointeger() + "; r1d_border_pushback 0; r1d_border_oob_time 0" +
+		"; r1d_border_color \"" + SURVIVAL_RING_COLOR + "\"; r1d_border_material " + SURVIVAL_RING_MATERIAL + "; r1d_border_glow_width " + SURVIVAL_RING_GLOW_WIDTH )
 
 	printt( "Survival: the ring starts on (" + center.x.tointeger() + ", " + center.y.tointeger() + ") with radius " + startRadius.tointeger() + ", around " + startPOIs.len() + " of " + pois.len() + " points of interest (" + capacity + " team starts) for " + teams + " teams" )
 }
@@ -266,6 +275,7 @@ function SurvivalRing_PickRoundCenter( center, radius, roundRadius, finalCenter 
 function SurvivalRing_Start()
 {
 	thread SurvivalRing_Think()
+	thread SurvivalRing_DamageThink()
 
 	// SurvivalEvacMain runs it before it looks for the evac point
 	Evac_SetRoundEndSetupFunc( SurvivalRing_SetupEvac )
@@ -318,6 +328,64 @@ function SurvivalRing_Think()
 	}
 
 	printt( "Survival: the ring is the last circle" )
+}
+
+// The ring's damage, until the ring is taken away (SurvivalRing_Clear): every SURVIVAL_RING_DAMAGE_INTERVAL seconds each
+// living player and Titan outside the ring loses the round's share of its full health. Whatever its health, it lasts as
+// long there as a player of Apex Legends does.
+function SurvivalRing_DamageThink()
+{
+	level.ent.EndSignal( "SurvivalRing_Stop" )
+
+	for ( ;; )
+	{
+		wait SURVIVAL_RING_DAMAGE_INTERVAL
+
+		local round = level.survivalRingRound
+		local share = round >= 1 ? file.roundDamage[ round - 1 ] : SURVIVAL_RING_FINAL_DAMAGE
+
+		foreach ( player in GetPlayerArray() )
+		{
+			if ( IsAlive( player ) && !player.IsNoclipping() )
+				SurvivalRing_Damage( player, share )
+		}
+
+		// the Titans without a Pilot in them: the AI Titans, and the players' own
+		foreach ( titan in GetNPCArrayByClass( "npc_titan" ) )
+		{
+			if ( IsAlive( titan ) )
+				SurvivalRing_Damage( titan, share )
+		}
+	}
+}
+
+// Health is lost in whole points: what is left of the share is kept for the next time (ent.s.survivalRingDamageLeft)
+function SurvivalRing_Damage( ent, share )
+{
+	if ( !( "survivalRingDamageLeft" in ent.s ) )
+		ent.s.survivalRingDamageLeft <- 0.0
+
+	if ( SurvivalRing_IsInside( ent.GetOrigin() ) )
+	{
+		ent.s.survivalRingDamageLeft = 0.0
+		return
+	}
+
+	local damage = ent.GetMaxHealth() * share + ent.s.survivalRingDamageLeft
+	local points = ( damage + 0.001 ).tointeger()
+	ent.s.survivalRingDamageLeft = damage - points
+	if ( points < 1 )
+		return
+
+	// a Titan's shield does not keep the ring off its hull
+	if ( ent.IsTitan() )
+	{
+		local soul = ent.GetTitanSoul()
+		if ( IsValid( soul ) )
+			soul.SetShieldHealth( 0 )
+	}
+
+	ent.TakeDamage( points, level.worldspawn, level.worldspawn, { origin = ent.GetOrigin(), scriptType = DF_NO_INDICATOR | DF_STOPS_TITAN_REGEN, damageSourceId = eDamageSourceId.outOfBounds } )
 }
 
 function SurvivalRing_Move( center, radius )
@@ -491,5 +559,5 @@ function SurvivalRing_Clear()
 // the SDK's defaults of what SurvivalRing_Setup changes (worldborder.cpp)
 function SurvivalRing_SetDefaults()
 {
-	ServerCommand( "r1d_border_enable -1; r1d_border_shape 0; r1d_border_center_x 0; r1d_border_center_y 0; r1d_border_radius 12000; r1d_border_pushback 1; r1d_border_oob_time 5; r1d_border_color \"0 200 255\"; r1d_border_material r1d/worldborder_grid" )
+	ServerCommand( "r1d_border_enable -1; r1d_border_shape 0; r1d_border_center_x 0; r1d_border_center_y 0; r1d_border_radius 12000; r1d_border_pushback 1; r1d_border_oob_time 5; r1d_border_color \"0 200 255\"; r1d_border_material r1d/worldborder_grid; r1d_border_glow_width 0" )
 }

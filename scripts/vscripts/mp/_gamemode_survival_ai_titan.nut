@@ -126,40 +126,11 @@ function CallAITitan( team, title, titanSettings, titanWeapon, isRespawn, spawnp
 	titan.SetTouchTriggers( true )
 
 	titan.SetDefaultSchedule( "SCHED_PATROL_PATH" )
-
-	if ( level.survivalRingCenter != null )
-		thread AITitanRingThink( titan )
 }
 
-// The ring kills an AI Titan that stays outside it SURVIVAL_RING_OOB_TIME seconds, as it kills a player (r1d_border_oob_time):
-// a Titan the closing ring left behind does not keep its place under the limit. RespawnCheck brings it back inside.
-function AITitanRingThink( titan )
-{
-	titan.EndSignal( "OnDeath" )
-	titan.EndSignal( "OnDestroy" )
-
-	local outsideSince = null
-	for ( ;; )
-	{
-		wait 1.0
-
-		if ( SurvivalRing_IsInside( titan.GetOrigin() ) )
-		{
-			outsideSince = null
-			continue
-		}
-
-		if ( outsideSince == null )
-		{
-			outsideSince = Time()
-		}
-		else if ( Time() - outsideSince >= SURVIVAL_RING_OOB_TIME )
-		{
-			titan.Die( level.worldspawn, level.worldspawn, { scriptType = DF_INSTANT, damageSourceId = eDamageSourceId.outOfBounds } )
-			return
-		}
-	}
-}
+// The ring takes the health of an AI Titan outside it as it takes a player's (SurvivalRing_DamageThink in
+// mp/_survival_ring.nut): a Titan the closing ring left behind does not keep its place under the limit. RespawnCheck
+// brings it back inside.
 
 // The limit of the AI Titans on a map with the closing ring: fewer living ones than one for every two survivor teams still in
 // the match, at least one. A team counts while it has a player on it, as the HUD counts it (an eliminated survivor is moved
