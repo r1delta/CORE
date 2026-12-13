@@ -18,6 +18,8 @@ const SURVIVAL_DROPPOD_EXIT_TIME = 5.2			// the longest exit of a survivor (pt_d
 const SURVIVAL_DROPPOD_START_MARGIN = 1.5		// the match starts this long after the last exit: the seats go a second before
 const SURVIVAL_DROPPOD_SPACING = 512			// between two pods' landing points
 const SURVIVAL_DROPPOD_CLEANUP_DELAY = 10.0		// the pod dissolves this long after the survivors are out
+const SURVIVAL_DROPPOD_COORD_LIMIT = 32000		// the drop starts within this of the origin on each axis: the engine refuses
+												// to place anything past 32768, and the drop starts some 9700 units away
 
 function SurvivalDropPod_Init()
 {
@@ -33,6 +35,9 @@ function SurvivalDropPod_Init()
 	AddCallback_GameStateEnter( eGameState.Prematch, SurvivalDropPod_Prematch )
 	AddCallback_GameStateEnter( eGameState.Playing, SurvivalDropPod_Playing )
 	AddCallback_OnClientConnected( SurvivalDropPod_OnClientConnected )
+
+	// for SurvivalDropPod_RiderLeaves, which the cinematic code calls from its own file
+	Globalize( SurvivalDropPod_ExitSpot )
 }
 
 // The game state callbacks run before the prematch itself starts (mp/_gamestate SetGameState): the pods and their seats
@@ -136,8 +141,13 @@ function SurvivalDropPod_Create( team )
 	}
 
 	local landOrigin = spawnpoint.GetOrigin()
-	local landYaw = spawnpoint.GetAngles().y
-	local dropYaw = landYaw - SurvivalDropPod_GetDrop().yaw	// the drop ends facing the spawn point's way
+	local landYaw = SurvivalDropPod_FindLandYaw( landOrigin, spawnpoint.GetAngles().y )
+	if ( landYaw == null )
+	{
+		printt( "Survival: team " + team + "'s drop pod would start its drop outside the map, it starts on the ground" )
+		return
+	}
+	local dropYaw = landYaw - SurvivalDropPod_GetDrop().yaw	// the drop ends facing that way
 
 	// where the drop starts: the pod holds there until all the pods drop
 	local dummy = CreatePropDynamic( DROPPOD_MODEL, landOrigin, Vector( 0, dropYaw, 0 ) )
@@ -175,7 +185,7 @@ function SurvivalDropPod_Create( team )
 	land.anim = SURVIVAL_DROPPOD_LAND_ANIM
 	Event_AddAnimStartFunc( land, SurvivalDropPod_Land )
 	// the pod stays until it dissolves: RunCinematicDropship removes it when its last event ends
-	local goneFlag = "SurvivalDropPodGone" + team
+	local goneFlag = UniqueString( "SurvivalDropPodGone" )
 	FlagInit( goneFlag )
 	Event_AddFlagWaitToEnd( land, goneFlag )
 
@@ -209,6 +219,82 @@ function SurvivalDropPod_Run( pod, spawnpoint, events )
 
 	FlagWait( "ReadyToStartMatch" )	// RunCinematicDropship asserts it
 	waitthread RunCinematicDropship( pod, events[0], events[1], events[2] )
+}
+
+// The way the landed pod faces: the spawn point's, or the nearest of the seven others 45 degrees apart from which the most
+// riders walk out to where their exits end (SurvivalDropPod_ExitSpot). A pod facing a wall or a ledge would have them put
+// back nearer to it. The drop comes from that way's side, and it must start inside the map (SURVIVAL_DROPPOD_COORD_LIMIT);
+// null if it does from none.
+function SurvivalDropPod_FindLandYaw( landOrigin, spawnYaw )
+{
+	local seats = min( level.survivalTeamSize, GetAnimGroupAllSeats( SURVIVAL_DROPPOD_STYLE ).len() )
+	local guy = CreatePropDynamic( IMC_MALE_BR, landOrigin, Vector( 0, 0, 0 ) )	// the exits' rider (BeginSlotAnimTracking's)
+	guy.Hide()
+	local pod = CreatePropDynamic( DROPPOD_MODEL, landOrigin, Vector( 0, 0, 0 ) )
+	pod.Hide()
+
+	local bestYaw = null
+	local bestScore = -1
+	foreach ( turn in [ 0, 1, -1, 2, -2, 3, -3, 4 ] )
+	{
+		local yaw = spawnYaw + turn * 45
+		if ( yaw > 180 )
+			yaw -= 360
+		else if ( yaw <= -180 )
+			yaw += 360
+		pod.SetAngles( Vector( 0, yaw - SurvivalDropPod_GetDrop().yaw, 0 ) )
+		local start = pod.Anim_GetAttachmentAtTime( SURVIVAL_DROPPOD_DROP_ANIM, "ATTACH", 0.0 ).position
+		if ( fabs( start.x ) > SURVIVAL_DROPPOD_COORD_LIMIT || fabs( start.y ) > SURVIVAL_DROPPOD_COORD_LIMIT || fabs( start.z ) > SURVIVAL_DROPPOD_COORD_LIMIT )
+			continue
+
+		guy.SetAngles( Vector( 0, yaw, 0 ) )
+
+		local score = 0
+		for ( local seat = 0; seat < seats; seat++ )
+		{
+			local exit = GetAnimGroupSequence( SURVIVAL_DROPPOD_STYLE, seat, "deploy" ).thirdPersonAnim
+			local exitOrigin = guy.Anim_GetAttachmentAtTime( exit, "ORIGIN", guy.GetSequenceDuration( exit ) ).position
+			score += SurvivalDropPod_ExitSpot( landOrigin, exitOrigin, Vector( -16, -16, 0 ), Vector( 16, 16, 72 ), null ).fraction
+		}
+
+		if ( score > bestScore )
+		{
+			bestYaw = yaw
+			bestScore = score
+		}
+		if ( score == seats )
+			break
+	}
+
+	guy.Destroy()
+	pod.Destroy()
+	return bestYaw
+}
+
+// Where a rider who left the pod landed at landOrigin ends, his exit over at exitOrigin: { origin, fraction }. Demeter's
+// exits end below the fireteam pod's floor (12 to 15 units under its landing point), and next to a wall, a rock or a ledge
+// they end inside it, behind it or over the drop. He is on the ground where his exit ends, or nearer the pod, on the first
+// spot of the way back (fraction of it) with ground under it that he can walk to from the pod; at worst on the landing point
+// (fraction 0), a drop pod spawn point. The map only counts (world and static props): the other riders, still in the pod
+// or out of it, do not.
+function SurvivalDropPod_ExitSpot( landOrigin, exitOrigin, mins, maxs, ignoreEnt )
+{
+	local start = landOrigin + Vector( 0, 0, 30 )
+	foreach ( fraction in [ 1.0, 0.66, 0.33 ] )
+	{
+		local origin = landOrigin + ( exitOrigin - landOrigin ) * fraction
+		local ground = TraceHull( origin + Vector( 0, 0, 48 ), origin - Vector( 0, 0, 48 ), mins, maxs, ignoreEnt, TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
+		if ( ground.startSolid || ground.fraction >= 1.0 )
+			continue
+
+		local way = TraceHull( start, ground.endPos + Vector( 0, 0, 30 ), Vector( -12, -12, 0 ), Vector( 12, 12, 30 ), ignoreEnt, TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
+		if ( way.startSolid || way.fraction < 1.0 )
+			continue
+
+		return { origin = ground.endPos, fraction = fraction }
+	}
+
+	return { origin = landOrigin, fraction = 0.0 }
 }
 
 // The drop pod spawn points the team's pod may land on, best first: in the team's point of interest nearest its anchor, or
@@ -335,9 +421,7 @@ function SurvivalDropPod_RiderRenderWithViewModels( player, pod )
 	wait 1.5
 }
 
-// A server state function of the pod, for each rider: Demeter's exits end below the fireteam pod's floor (12 to 15 units
-// under its landing point), so a rider out of the pod is put on the ground under him, or, from inside a wall, on the
-// landing point's.
+// A server state function of the pod, for each rider: out of the pod, he is put where SurvivalDropPod_ExitSpot says
 function SurvivalDropPod_RiderLeaves( player, pod )
 {
 	local landOrigin = pod.s.landOrigin
@@ -348,17 +432,7 @@ function SurvivalDropPod_RiderLeaves( player, pod )
 	player.WaitSignal( "PlayerCinematicDone" )
 	WaitFrame()	// PlayerCinematicDone takes him off the pod after the signal
 
-	local mins = player.GetBoundingMins()
-	local maxs = player.GetBoundingMaxs()
-	foreach ( origin in [ player.GetOrigin(), landOrigin ] )
-	{
-		local result = TraceHull( origin + Vector( 0, 0, 48 ), origin - Vector( 0, 0, 48 ), mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-		if ( !result.startSolid )
-		{
-			player.SetOrigin( result.endPos )
-			return
-		}
-	}
+	player.SetOrigin( SurvivalDropPod_ExitSpot( landOrigin, player.GetOrigin(), player.GetBoundingMins(), player.GetBoundingMaxs(), player ).origin )
 }
 
 // The shakes are Demeter's (DropPodIMCShakes): a rumble all the way down, harder for the last second, and the impact
