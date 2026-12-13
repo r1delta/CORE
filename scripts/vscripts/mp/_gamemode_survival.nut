@@ -75,6 +75,7 @@ function main()
 {
 	IncludeScript( "mp/_gamemode_survival_item", this )
 	IncludeScript( "mp/_gamemode_survival_ai_titan", this )
+	IncludeScript( "mp/_gamemode_survival_droppod", this )
 
 	PrecacheModel( IMC_SPECTRE_MODEL )
 	PrecacheModel( MILITIA_SPECTRE_MODEL )
@@ -141,6 +142,9 @@ function main()
 	Globalize( Survival_FindStartSpawnPoint )
 	level.survivalStartPOIs <- {}				// team -> { poi, anchor }: where Survival_FindStartSpawnPoint starts the team
 	level.survivalStartPointsTaken <- {}		// spawn point -> Time() it was given to a starting player
+
+	// the teams start in drop pods (mp/_gamemode_survival_droppod.nut); after OnPlayerConnected, which puts a player on his team
+	SurvivalDropPod_Init()
 
 	thread StartSurvival()
 }
@@ -613,7 +617,7 @@ function PlayerOnRespawn( player )
 			if ( !player.IsBot() && PlayerData.tactical == null && !PlayerData.SkillMenuOpened )
 			{
 				PlayerData.SkillMenuOpened = true
-				Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 0 )
+				thread OpenSkillMenuOutOfDropPod( player )
 			}
 
 			// the HUD of each teammate stops counting down to this player's respawn
@@ -652,6 +656,17 @@ function PlayerOnRespawn( player )
 
 	print_digm( player.GetPlayerName() + " Team = " + player.GetTeam() + " HP = " + player.GetHealth() + " MaxHP = " + player.GetMaxHealth() )
 	print_digm( " IsTitanBuildStarted = " + player.IsTitanBuildStarted() + " IsTitanReady = " + player.IsTitanReady() + " TitanRespawnTime = " + player.GetTitanRespawnTime() )
+}
+
+// The first spawn is in the team's drop pod (mp/_gamemode_survival_droppod.nut): the menu opens once he is out of it
+function OpenSkillMenuOutOfDropPod( player )
+{
+	player.EndSignal( "Disconnected" )
+
+	if ( IsPlayerInCinematic( player ) )
+		player.WaitSignal( "PlayerCinematicDone" )
+
+	Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 0 )
 }
 
 // true while a player can still play as a survivor: he has a life left or he is alive on a survivor team
@@ -769,8 +784,9 @@ function TrySurvivalModeAnnouncement( player )
 	}
 	else if ( !player.s.hasDoneTryGameModeAnnouncement )
 	{
-		// the game mode announcement of the first spawn
-		TryGameModeAnnouncement( player )
+		// the game mode announcement of the first spawn, once the drop pod is down (it waits for the cinematic intro, and
+		// this callback runs in a thread that cannot wait)
+		thread TryGameModeAnnouncement( player )
 	}
 }
 
