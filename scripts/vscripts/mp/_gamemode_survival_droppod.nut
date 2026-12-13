@@ -11,8 +11,9 @@ const SURVIVAL_DROPPOD_STYLE = "dpSurvival"
 const SURVIVAL_DROPPOD_HOLD_ANIM = "dp_droppod_idle"
 const SURVIVAL_DROPPOD_DROP_ANIM = "dp_O2_IMC_hotdrop"	// from high in the sky, at an angle, to the ground: Demeter's
 const SURVIVAL_DROPPOD_LAND_ANIM = "dp_droppod_drop"		// the door opens
-const SURVIVAL_DROPPOD_HOLD_TIME = 5.0			// from the start of the prematch to the drop: TryAddPlayerToCinematic fades the
-												// riders in from black over 4 seconds
+const SURVIVAL_DROPPOD_HOLD_TIME = 2.0			// from the start of the prematch to the drop: as TryAddPlayerToCinematic's fade
+												// in from black starts (2 seconds black, 2 to fade), so the pod is never seen
+												// standing still in the sky
 const SURVIVAL_DROPPOD_EXIT_TIME = 5.2			// the longest exit of a survivor (pt_droppod_exit_back_L)
 const SURVIVAL_DROPPOD_START_MARGIN = 1.5		// the match starts this long after the last exit: the seats go a second before
 const SURVIVAL_DROPPOD_SPACING = 512			// between two pods' landing points
@@ -158,6 +159,8 @@ function SurvivalDropPod_Create( team )
 	hold.teleport = true
 	Event_AddFlagWaitToEnd( hold, "SurvivalDropPodsDrop" )
 	Event_AddAnimStartFunc( hold, SurvivalDropPod_RenderWithViewModels )
+	Event_AddServerStateFunc( hold, SurvivalDropPod_RiderRenderWithViewModels )
+	Event_AddServerStateFunc( hold, SurvivalDropPod_RiderLeaves )
 
 	local drop = CreateCinematicEvent()
 	drop.origin = landOrigin
@@ -176,12 +179,15 @@ function SurvivalDropPod_Create( team )
 	FlagInit( goneFlag )
 	Event_AddFlagWaitToEnd( land, goneFlag )
 
-	// what the event functions need: RunCinematicDropship calls them from its own file, where this file's functions are
-	// out of reach
+	// an npc_dropship, as the client's cinematic code reads its event state (a prop stands in for it once it has landed,
+	// SurvivalDropPod_Land)
 	local pod = SpawnCinematicDropPod( create )
 	pod.s.door <- CreateDropPodDoor( pod )
+	// what the event functions need: RunCinematicDropship calls them from its own file, where this file's functions are
+	// out of reach
 	pod.s.goneFlag <- goneFlag
 	pod.s.landOrigin <- landOrigin
+	pod.s.landed <- false
 	pod.s.dropDuration <- SurvivalDropPod_GetDrop().duration
 
 	spawnpoint.s.inUse = true
@@ -273,8 +279,8 @@ function SurvivalDropPod_FindLanding( team )
 	return best
 }
 
-// As Demeter's pods (RenderDropPodWithViewModels): the riders are drawn with the view models, so the pod is too, and only
-// the team sees it while it is drawn that way, until just after it lands
+// As Demeter's pods (RenderDropPodWithViewModels): the riders' first person views are drawn with the view models, so the pod
+// is too, and only the team sees it while it is drawn that way, until just after it lands
 function SurvivalDropPod_RenderWithViewModels( pod, ref, table )
 {
 	pod.EndSignal( "OnDeath" )
@@ -295,6 +301,63 @@ function SurvivalDropPod_RenderWithViewModels( pod, ref, table )
 	{
 		door.RenderWithViewModels( false )
 		door.kv.VisibilityFlags = 7
+	}
+}
+
+// A server state function of the pod (Demeter's CE_RenderWithViewmodels): it runs for each rider, also one seated later.
+// The riders' bodies are drawn with the view models too while the pod is, or the pod is drawn over them and a rider sees
+// no one else in it.
+function SurvivalDropPod_RiderRenderWithViewModels( player, pod )
+{
+	if ( pod.s.landed )
+		return
+
+	player.EndSignal( "Disconnected" )
+	pod.EndSignal( "OnDeath" )
+
+	OnThreadEnd(
+		function() : ( player )
+		{
+			if ( !IsValid( player ) )
+				return
+
+			player.RenderWithViewModels( false )
+			player.kv.VisibilityFlags = 7	// everyone
+			player.GetFirstPersonProxy().RenderWithViewModels( false )
+		}
+	)
+
+	player.RenderWithViewModels( true )
+	player.kv.VisibilityFlags = 2	// friendlies
+	player.GetFirstPersonProxy().RenderWithViewModels( true )
+
+	pod.WaitSignal( "OnImpact" )
+	wait 1.5
+}
+
+// A server state function of the pod, for each rider: Demeter's exits end below the fireteam pod's floor (12 to 15 units
+// under its landing point), so a rider out of the pod is put on the ground under him, or, from inside a wall, on the
+// landing point's.
+function SurvivalDropPod_RiderLeaves( player, pod )
+{
+	local landOrigin = pod.s.landOrigin
+
+	player.EndSignal( "Disconnected" )
+	player.EndSignal( "OnDeath" )
+
+	player.WaitSignal( "PlayerCinematicDone" )
+	WaitFrame()	// PlayerCinematicDone takes him off the pod after the signal
+
+	local mins = player.GetBoundingMins()
+	local maxs = player.GetBoundingMaxs()
+	foreach ( origin in [ player.GetOrigin(), landOrigin ] )
+	{
+		local result = TraceHull( origin + Vector( 0, 0, 48 ), origin - Vector( 0, 0, 48 ), mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+		if ( !result.startSolid )
+		{
+			player.SetOrigin( result.endPos )
+			return
+		}
 	}
 }
 
@@ -324,6 +387,7 @@ function SurvivalDropPod_Drop( pod, ref, table )
 
 	pod.WaitSignal( "OnImpact" )
 
+	pod.s.landed = true
 	ShakeRiders( pod, 8.0, 25, 1.5 )
 	local origin = pod.s.landOrigin
 	PlayFX( HOTDROP_IMPACT_FX_TABLE, origin, pod.GetAngles() )
@@ -331,9 +395,13 @@ function SurvivalDropPod_Drop( pod, ref, table )
 	pod.NotSolid()
 }
 
+// The npc_dropship moves by itself once its last animation is over: a prop stands in for it from then on, holding the last
+// frame of the landing with the door open, as the Spectre pods do (Spawn_TrackedDropPodSquad). The riders still on their
+// way out finish on the hidden pod, which goes once the prop has dissolved.
 function SurvivalDropPod_Land( pod, ref, table )
 {
 	local goneFlag = pod.s.goneFlag
+	local landTime = Time()
 
 	OnThreadEnd(
 		function() : ( goneFlag )
@@ -342,12 +410,25 @@ function SurvivalDropPod_Land( pod, ref, table )
 		}
 	)
 
-	pod.EndSignal( "OnDeath" )
+	WaitFrame()	// RunCinematicDropshipEvent starts the animation after this function
+	pod.WaittillAnimDone()
 
-	wait SURVIVAL_DROPPOD_EXIT_TIME
-	DefensiveFreePlayers( pod )	// anyone still in it
+	local angles = Vector( 0, table.yaw, 0 )
+	local stand = CreatePropDynamic( DROPPOD_MODEL, table.origin, angles )
+	stand.Anim_PlayWithRefPoint( table.anim, table.origin, angles, 0 )
+	stand.Anim_SetInitialTime( stand.GetSequenceDuration( table.anim ) )
+	pod.Hide()
+	WaitFrame()	// the stand's door goes on its hatch as it is from then on; the pod's own is seen meanwhile
+	stand.s.door <- CreateDropPodDoor( stand )
+	pod.s.door.Hide()
+
+	local exitLeft = SURVIVAL_DROPPOD_EXIT_TIME - ( Time() - landTime )
+	if ( exitLeft > 0 )
+		wait exitLeft
+	if ( IsValid( pod ) )
+		DefensiveFreePlayers( pod )	// anyone still in it
 
 	wait SURVIVAL_DROPPOD_CLEANUP_DELAY
-	CleanupFireteamPod( pod )
+	CleanupFireteamPod( stand )
 	wait 2.0
 }
