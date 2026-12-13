@@ -475,68 +475,6 @@ function VMTCallback_DamageArrowFlash( entity )
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
 
-const MAX_PROSCREEN_VALUE = 999999
-function VMTCallback_ProScreen( entity )
-{
-	return GetProScreenStats()
-}
-
-function VMTCallback_GruntProScreen( entity )
-{
-	return GetProScreenStats( false, true )
-}
-
-function VMTCallback_AllProScreen( entity )
-{
-	return GetProScreenStats( true, true )
-}
-
-function VMTCallback_HasMaxedProScreen( entity )
-{
-	local kills = GetProScreenStats()
-
-	if ( kills >= MAX_PROSCREEN_VALUE )
-		return 1
-
-	return 0
-}
-
-function GetProScreenStats( pilots = true, grunts = false )
-{
-	local kills = 0
-
-	local player = GetLocalViewPlayer()
- 	if ( !IsValid( player ) )
- 		return kills
-
-	local weapon = player.GetActiveWeapon()
- 	if ( !IsValid( weapon ) )
- 		return kills
-
-	local weaponName = weapon.GetWeaponClassName()
-	if ( !ItemDefined( weaponName ) )
-		return kills
-
-	if ( pilots )
-	{
-		kills += StatToInt( "weapon_kill_stats", "pilots", weaponName, player )
-		kills += StatToInt( "weapon_kill_stats", "titansTotal", weaponName, player )
-	}
-
-	if ( grunts )
-	{
- 		kills += StatToInt( "weapon_kill_stats", "grunts", weaponName, player )
-		kills += StatToInt( "weapon_kill_stats", "spectres", weaponName, player )
-		kills += StatToInt( "weapon_kill_stats", "marvins", weaponName, player )
-	}
-
-	if ( kills >= MAX_PROSCREEN_VALUE )
-		return MAX_PROSCREEN_VALUE
-
-	return kills
-}
-
-
 // https://thunderstore.io/c/northstar/p/Creamy_jpg/Customisable_Reticles_Framework/
 
 // cl_fovscale values

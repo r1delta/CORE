@@ -14,7 +14,7 @@ function main()
 
 	file.modeVariantConfig <- {}
 	file.modeVariantConfig[ "ModeVariantAttritionMenu" ] <- [ "at", "fireteam" ]
-	file.modeVariantConfig[ "ModeVariantCTFMenu" ] <- [ "ctf", "ctt" ]
+	file.modeVariantConfig[ "ModeVariantCTFMenu" ] <- [ "ctf", "ctt", "bb" ]
 	file.modeVariantConfig[ "ModeVariantMFDMenu" ] <- [ "mfd", "mfdp", "tmfd", "tmfdp" ]
 	file.modeVariantConfig[ "ModeVariantLTSMenu" ] <- [ "lts", "wlts" ]
 	file.modeVariantConfig[ "ModeVariantPilotMenu" ] <- [ "tdm", "ps", "lf" ]

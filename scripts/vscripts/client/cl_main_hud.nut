@@ -2693,6 +2693,7 @@ function ShouldUsePlayerStatusCount()
 		case MARKED_FOR_DEATH_PRO:
 		case CAPTURE_THE_FLAG_PRO:
 		case TITAN_MFD_PRO:
+		case BIG_BROTHER:
 			return true
 
 		default:
@@ -3725,6 +3726,7 @@ function InitCrosshair()
 	file.crosshairPriorityOrder.append( crosshairPriorityLevel.MENU )
 	file.crosshairPriorityOrder.append( crosshairPriorityLevel.PREMATCH )
 	file.crosshairPriorityOrder.append( crosshairPriorityLevel.TITANHUD )
+	file.crosshairPriorityOrder.append( crosshairPriorityLevel.FREECAM )
 	file.crosshairPriorityOrder.append( crosshairPriorityLevel.DEFAULT )
 
 	foreach ( priority in file.crosshairPriorityOrder )
@@ -3925,6 +3927,13 @@ function ServerCallback_GameModeAnnouncement()
 	local player = GetLocalClientPlayer()
 	local gameMode = GameRules.GetGameMode()
 
+	// Defuse announces every round, see cl_big_brother.nut
+	if ( gameMode == BIG_BROTHER )
+	{
+		BB_GameModeAnnouncement()
+		return
+	}
+
 	local team = player.GetTeam()
 
 	local totalDuration = 0.0
@@ -3968,22 +3977,6 @@ function ServerCallback_GameModeAnnouncement()
 
 	switch ( gameMode )
 	{
-		case BIG_BROTHER:
-			local msg
-
-			// this mode needs an additional announcement
-			if ( team == level.nv.attackingTeam )
-				msg = "#GAMEMODE_BIG_BROTHER_ATTACK"
-			else
-				msg = "#GAMEMODE_BIG_BROTHER_DEFEND"
-
-			announcement = CAnnouncement( msg )
-			announcementDuration = 5.0
-		 	announcement.SetDuration( announcementDuration )
-		 	totalDuration += announcementDuration
-		 	AnnouncementFromClass( player, announcement ) // TODO: team specific goals
-			break
-
 		case HEIST:
 			local msg
 

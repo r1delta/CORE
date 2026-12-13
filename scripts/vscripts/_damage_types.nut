@@ -153,6 +153,9 @@ enum eDamageSourceId
 	mp_ability_transfer
 	mp_ability_teleport
 
+	// Defuse: the bomb. Added last so no other id changes.
+	bbpanel_explosion
+
 	//damageSourceId=eDamageSourceId.xxxxx
 	//fireteam
 	//marvin
@@ -324,6 +327,7 @@ damageSourceStrings[ eDamageSourceId.mp_titanweapon_charge_cannon ] 					<- "#WP
 damageSourceStrings[ eDamageSourceId.mp_weapon_throwing_knife ] 					<- "#WPN_THROWING_KNIFE"
 damageSourceStrings[ eDamageSourceId.mp_ability_transfer ] 					<- "Transfer"
 damageSourceStrings[ eDamageSourceId.mp_ability_teleport ] 					<- "Teleport"
+damageSourceStrings[ eDamageSourceId.bbpanel_explosion ] 					<- "#BB_PANEL_EXPLOSION_DAMAGE"
 
 //When adding new mods, they need to be added below and to persistent_player_data_version_N.pdef in r1/cfg/server.
 //Then when updating that file, save a new one and increment N.

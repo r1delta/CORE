@@ -275,9 +275,6 @@ if ( IsMultiplayer() )
 
 		// ??�� 진행 ?�료 ?�래�?
 		RegisterServerVar( "BigBrotherPanelExplosion", false )
-
-		RegisterServerVar( "BigBrotherHackInProgress", false )
-		RegisterServerVar("bbHackStartTime",0.0)
 	}
 
 
@@ -507,9 +504,14 @@ if ( !IsModelViewer() )
 			break
 
 		case BIG_BROTHER:
-		case HEIST:
-			Remote.RegisterFunction( "SCB_BBUpdate" )
-			Remote.RegisterFunction( "SCB_BBVdu" )
+			Remote.RegisterFunction( "SCB_BBPanelHackingStart" )
+			Remote.RegisterFunction( "SCB_BBPanelHackingEnd" )
+			Remote.RegisterFunction( "SCB_BBAttackerHacks" )
+			Remote.RegisterFunction( "SCB_BBDefenderHacks" )
+			Remote.RegisterFunction( "SCB_BBExplosion" )
+			Remote.RegisterFunction( "SCB_BBPreMatchStart" )
+			Remote.RegisterFunction( "ServerCallback_BBPanelRefresh" )
+			Remote.RegisterFunction( "ServerCallback_BBPanelHud_Visible" )
 			break
 	}
 }
@@ -551,6 +553,8 @@ RegisterString( "#GAMEMODE_MARKED_FOR_DEATH_PRO_LOSS_ANNOUNCEMENT" )
 RegisterString( "#GAMEMODE_MARKED_FOR_DEATH_PRO_DISCONNECT_WIN_ANNOUNCEMENT" )
 RegisterString( "#GAMEMODE_MARKED_FOR_DEATH_PRO_DISCONNECT_LOSS_ANNOUNCEMENT" )
 RegisterString( "#BIG_BROTHER_PANEL_HACKED" )
+RegisterString( "#BIG_BROTHER_ENEMY_PANEL_DESTROYED" )
+RegisterString( "#BIG_BROTHER_FRIENDLY_PANEL_DESTROYED" )
 RegisterString( "#CAPTURE_THE_FLAG_FLAG_ESCAPED" )
 RegisterString( "#CAPTURE_THE_FLAG_FLAG_CAPTURE_STOPPED" )
 RegisterString( "#CAPTURE_THE_FLAG_PRO_ESCAPE_TO_SHIP" )

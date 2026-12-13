@@ -1,0 +1,10 @@
+"OutLine"
+{
+	"$outLineThick" "0.75"
+	"$outLineToonFactor" "0.0"
+	"$outLineColor" "[0.95 0.45 0.05]"
+	"$outLineColorNoBlind" "[0.95 0.45 0.05]"
+	"$outLineColorRedBlind" "[0.894 0.788 0.0]"
+	"$outLineColorGreenBlind" "[1.0 0.627 0.682]"
+	"$outLineColorBlueBlind" "[0.824 0.745 0.067]"
+}
