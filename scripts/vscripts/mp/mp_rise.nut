@@ -29,14 +29,6 @@ function EntitiesDidLoad()
 {
 	//level.defenseTeam = TEAM_MILITA
 
-	switch ( GameRules.GetGameMode() )
-	{
-		case BIG_BROTHER:
-		case HEIST:
-			CreateBigBrotherPanel( Vector(-2840, 692, 448), Vector(0, 90, 0 ) )
-			CreateBigBrotherPanel( Vector(-1672, -704, 364), Vector(0, -90, 0 ) )
-	}
-
 	if ( EvacEnabled() )
 		EvacSetup()
 

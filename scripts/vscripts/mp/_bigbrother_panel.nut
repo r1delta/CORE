@@ -6,7 +6,19 @@
 //////////////////////////////////////////////////////////////////////
 function main()
 {
-	return
+	Globalize( SetBBPanelUsableToEnemies )
+	Globalize( GetAllBBPanels )
+
+	RegisterSignal( "BBPanelReprogrammed" )
+	RegisterSignal( "PanelReprogram_Success" )
+	RegisterSignal( "OnContinousUseStopped" )
+
+	level.BBPanels <- []
+
+	// The panels are the bomb sites of Defuse. In every other mode the ones a map has (Nest) are scenery.
+	if ( GameRules.GetGameMode() != BIG_BROTHER )
+		return
+
 	PrecacheModel( MODEL_BIGBROTHER_PANEL )
 	PrecacheParticleSystem( "ar_titan_droppoint" )
 
@@ -21,21 +33,6 @@ function main()
 	PrecacheMaterial( "vgui/hud/control_panel/console_e_repair/console_e_repair" )
 
 	AddSpawnCallback( "prop_bigbrother_panel", 			OnBBPanelSpawn )
-
-	//Globalize( InitBBPanelUseFuncTable )
-	//Globalize( AddBBPanelUseFuncTable )
-	//Globalize( SetBBPanelPrompts )
-	Globalize( SetBBPanelUsableToEnemies )
-	//Globalize( PanelFlipsToPlayerTeamAndUsableByEnemies )
-	Globalize( GetAllBBPanels )
-	//Globalize( CaptureAllAvailableControlPanels )
-	//Globalize( GetPanelUseEnts )
-
-	RegisterSignal( "BBPanelReprogrammed" )
-	RegisterSignal( "PanelReprogram_Success" )
-	RegisterSignal( "OnContinousUseStopped" )
-
-	level.BBPanels <- []
 }
 
 //////////////////////////////////////////////////////////

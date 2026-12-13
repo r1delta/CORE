@@ -646,6 +646,10 @@ function MapSupportsMode( mapName, modeName )
 	if ( GetGameModeOfPrivateMatchMode( modeName ) == SURVIVAL )
 		return IsSurvivalMap( mapName )
 
+	// Defuse runs on Nest, the one map with its bomb sites
+	if ( modeName == BIG_BROTHER )
+		return mapName == "mp_nest2"
+
 	if ( IsSpecialMap( mapName ) )
 		return modeName != CAPTURE_POINT && modeName != COOPERATIVE && modeName != CAMPAIGN
 

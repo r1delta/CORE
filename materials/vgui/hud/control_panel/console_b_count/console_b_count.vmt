@@ -1,0 +1,15 @@
+"Basic"
+{
+	"$baseTexture" "vgui\HUD\control_panel\console_b_count\console_b_count"
+
+	"Proxies" 
+	{ 
+
+		"AnimatedTexture"
+		{
+			"animatedtexturevar" "$basetexture"
+			"animatedtextureframenumvar" "$frame"
+			"animatedtextureframerate" "13"
+		}
+	}
+}

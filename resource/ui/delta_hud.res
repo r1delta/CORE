@@ -622,4 +622,155 @@ Resource/UI/delta_hud.res
 		visible						0
 		controlSettingsFile			"scripts/screens/coop_turret_world_icon.res"
 	}
+
+	// Defuse (cl_big_brother.nut): the notice at the left while a bomb is planted. Top to bottom: "the bomb has been planted" on a
+	// yellow flash, what the local player's team has to do, and the site with the countdown to the explosion next to a stopwatch
+	BBPanelHackedNotificationBG
+	{
+		ControlName				ImagePanel
+		xpos					21
+		ypos					162
+		zpos					999
+		wide					512
+		tall					32
+		visible					0
+		image					HUD/notification_bg_yellow
+		scaleImage				1
+		drawColor				"255 255 255 255"
+	}
+
+	BBPanelHackedNotification
+	{
+		ControlName				Label
+		xpos					30
+		ypos					162
+		zpos					1000
+		wide					400
+		tall					18
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		auto_wide_tocontents	1
+		allCaps					1
+		fgcolor_override		"255 255 255 255"
+	}
+
+	BBPanelHackedSubNotification
+	{
+		ControlName				Label
+		zpos					1000
+		wide					400
+		tall					15
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		auto_wide_tocontents	1
+		allCaps					1
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				BBPanelHackedNotification
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		2
+	}
+
+	BBPanelStopWatchBG
+	{
+		ControlName				ImagePanel
+		xpos					10
+		ypos					2
+		zpos					999
+		wide					256
+		tall					32
+		visible					0
+		image					HUD/notification_bg_black
+		scaleImage				1
+		drawColor				"255 255 255 255"
+
+		pin_to_sibling				BBPanelHackedSubNotification
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		2
+	}
+
+	BBPanelStopWatchIcon
+	{
+		ControlName				ImagePanel
+		xpos					4
+		ypos					2
+		zpos					1000
+		wide					32
+		tall					32
+		visible					0
+		image					HUD/stopwatch_icon
+		scaleImage				1
+		drawColor				"255 255 255 255"
+
+		pin_to_sibling				BBPanelHackedSubNotification
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		2
+	}
+
+	BBPanelLabel
+	{
+		ControlName				Label
+		xpos					0
+		ypos					-3
+		zpos					1000
+		wide					400
+		tall					25
+		visible					0
+		font					HudFontMed
+		labelText				""
+		textAlignment			center
+		auto_wide_tocontents	1
+		allCaps					1
+		fgcolor_override		"152 189 215 255"
+
+		pin_to_sibling				BBPanelStopWatchIcon
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		1
+	}
+
+	BBPanelTimerNotification
+	{
+		ControlName				Label
+		xpos					10
+		zpos					1000
+		wide					400
+		tall					25
+		visible					0
+		font					HudFontMed
+		labelText				""
+		textAlignment			center
+		auto_wide_tocontents	1
+		allCaps					1
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				BBPanelLabel
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		1
+	}
+
+	// Defuse: "your teammate is planting the bomb", above the middle of the screen
+	MyTeamPlayerBBPanelHacking
+	{
+		ControlName				Label
+		xpos					0
+		ypos					-30
+		zpos					1000
+		wide					400
+		tall					30
+		visible					0
+		font					HudFontLarge
+		labelText				""
+		textAlignment			center
+		auto_wide_tocontents	1
+		allCaps					1
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				AnnouncementAnchor
+		pin_corner_to_sibling		6
+		pin_to_sibling_corner		4
+	}
 }

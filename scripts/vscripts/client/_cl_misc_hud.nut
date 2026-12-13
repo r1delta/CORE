@@ -621,6 +621,10 @@ function GameStateThink_Playing( player )
 	if ( IsTrainingLevel() )
 		return
 
+	// Defuse: with a bomb planted the round's clock is the bomb's fuse, which has a notice of its own (cl_big_brother.nut)
+	if ( IsBigBrotherPanelHacked() )
+		return
+
 	if ( IsRoundBased() )
 		SetTimedEventNotificationHATT( 4.0, "#GAMEMODE_ROUND_END_IN_N_SECONDS", HATT_GAME_COUNTDOWN_SECONDS_MILLISECONDS, endTime )
 	else if ( IsSwitchSidesBased() && !HasSwitchedSides() )

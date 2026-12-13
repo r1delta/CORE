@@ -124,6 +124,8 @@ function main()
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_FLAG_RETURN )
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_FLAG_CAPTURE )
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_VICTORY_CONTRIBUTION )
+	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_BOMB_PLANTED )
+	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_BOMB_DEFUSED )
 
 	//CoOp Precaches
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_COOP_TITAN )
@@ -1769,6 +1771,15 @@ function AddColumnsForGameMode( scoreboard )
 			AddColumnLabel( scoreboard, "titanKills", SCOREBOARD_MATERIAL_TITAN_KILLS, "#SCOREBOARD_TITAN_KILLS", 0, false, UpdateTitanKills )
 			AddColumnLabel( scoreboard, "pilotKills", SCOREBOARD_MATERIAL_PILOT_KILLS, "#SCOREBOARD_PILOT_KILLS", 0, false, UpdateKills )
 			AddColumnLabel( scoreboard, "assault", SCOREBOARD_MATERIAL_FLAG_CAPTURE, "#SCOREBOARD_SCORE", 0, true, UpdateAssault )
+			break
+
+		case BIG_BROTHER:
+			// added RIGHT to LEFT
+			AddColumnLabel( scoreboard, "deaths", SCOREBOARD_MATERIAL_DEATHS, "#SCOREBOARD_DEATHS", 0, false, UpdateDeaths )
+			AddColumnLabel( scoreboard, "titanKills", SCOREBOARD_MATERIAL_TITAN_KILLS, "#SCOREBOARD_TITAN_KILLS", 0, false, UpdateTitanKills )
+			AddColumnLabel( scoreboard, "pilotKills", SCOREBOARD_MATERIAL_PILOT_KILLS, "#SCOREBOARD_PILOT_KILLS", 0, true, UpdateKills )
+			AddColumnLabel( scoreboard, "defense", SCOREBOARD_MATERIAL_BOMB_DEFUSED, "#SCOREBOARD_BOMBS_DEFUSED", 0, true, UpdateDefense )
+			AddColumnLabel( scoreboard, "assault", SCOREBOARD_MATERIAL_BOMB_PLANTED, "#SCOREBOARD_BOMBS_PLANTED", 0, true, UpdateAssault )
 			break
 
 		case PILOT_SKIRMISH:
