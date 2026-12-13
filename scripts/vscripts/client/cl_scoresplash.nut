@@ -176,11 +176,7 @@ function _CreateNewSplash( event, associatedEntity, pointValueOverride, multipli
 	multiScoreTotal += pointValue
 	UpdateMultiScoreText()
 
-	local next = nextSplashIndexToUse
-	BumpDownExistingSplashes()
-
 	local hasIcon = event.HasPointValueIcon()
-	local splashes = splashLines[ next ]
 	// Only operators get icons with their points for now. If we want this for regular players we have to refactor a few things
 	if ( GetLocalViewPlayer().GetPlayerClass() != "dronecontroller" )
 		hasIcon = false
@@ -195,9 +191,6 @@ function _CreateNewSplash( event, associatedEntity, pointValueOverride, multipli
 	if ( overrideValue != null )
 		pointValue = overrideValue
 
-	splashes.SetIconMaterial( "value", event.GetPointValueIcon(), splashIconSize, hasIcon )
-	splashes.SetTextForGroup( "baseDesc", splashText )
-
 	if ( extraText == null )
 	{
 		extraText = ""
@@ -207,58 +200,62 @@ function _CreateNewSplash( event, associatedEntity, pointValueOverride, multipli
 		}
 	}
 
-	if ( stackCount == null )
-	{
-		splashes.SetStackCount( 1 )
-	}
-	else
-	{
-		splashes.SetStackCount( stackCount + 1 )
-	}
-	splashes.SetTextForGroup( "desc", splashText, extraText )
-	splashes.SetTextForGroup( "descGlow", splashText, extraText )
-	splashes.SetTextForGroup( "value", pointValue )
-
-	//printt( "adding " + event.name + " line " + next )
-	local customColors
+	local colors = { main = SPLASH_TEXT_COLOR, glow = "0 0 0 0" }
 	if ( event in level.scoreCustomColors )
-	{
-		customColors = level.scoreCustomColors[ event ]
-		splashes.SetColorForGroup( "desc", customColors.main )
-		splashes.SetColorForGroup( "descGlow", customColors.glow )
-		splashes.SetColorForGroup( "value", customColors.main )
-	}
+		colors = level.scoreCustomColors[ event ]
 	else if ( multiplied )
-	{
-		splashes.SetColorForGroup( "desc", SCORE_SPLASH_COLORS_BURNCARDS.main )
-		splashes.SetColorForGroup( "descGlow", SCORE_SPLASH_COLORS_BURNCARDS.glow )
-		splashes.SetColorForGroup( "value", SCORE_SPLASH_COLORS_BURNCARDS.main )
-	}
-	else
-	{
-		splashes.SetColorForGroup( "desc", SPLASH_TEXT_COLOR )
-		splashes.SetColorForGroup( "descGlow", "0 0 0 0" )
-		splashes.SetColorForGroup( "value", SPLASH_TEXT_COLOR )
-	}
+		colors = SCORE_SPLASH_COLORS_BURNCARDS
 
 	local time = Time()
-
-	splashes.Display()
-	splashes.SetStartTime( time )
-
-	EmitSoundOnEntity( GetLocalViewPlayer(), "PlayerUI.SplashTextDisplay" )
+	_DisplaySplashLine( splashText, extraText, pointValue, colors, stackCount == null ? 1 : stackCount + 1, event.GetPointValueIcon(), hasIcon )
 
 	lastSplashVisibleTimes.append( time )
 	while( lastSplashVisibleTimes.len() > SPLASH_MULTI_SCORE_REQUIREMENT )
 		lastSplashVisibleTimes.remove( 0 )
 
+	if ( GetConVarInt( "delta_hud_show_xpsplash" ) == 2 )
+		ShouldShowMultiScoreTotal()
+}
+
+// A splash line that is not a score event, as the score splashes show them: the text, with textArg for its %s1, and the
+// value beside it. It counts toward no score total.
+function ShowTextSplash( text, textArg, value )
+{
+	if ( IsWatchingKillReplay() )
+		return
+
+	InitSplash()
+	_DisplaySplashLine( text, textArg, value, { main = SPLASH_TEXT_COLOR, glow = "0 0 0 0" }, 1, null, false )
+}
+
+// Shows a new line at the top of the splashes, moving the others down
+function _DisplaySplashLine( splashText, extraText, valueText, colors, stackCount, icon, hasIcon )
+{
+	local next = nextSplashIndexToUse
+	BumpDownExistingSplashes()
+
+	local splashes = splashLines[ next ]
+	splashes.SetIconMaterial( "value", icon, splashIconSize, hasIcon )
+	splashes.SetTextForGroup( "baseDesc", splashText )
+
+	splashes.SetStackCount( stackCount )
+	splashes.SetTextForGroup( "desc", splashText, extraText )
+	splashes.SetTextForGroup( "descGlow", splashText, extraText )
+	splashes.SetTextForGroup( "value", valueText )
+
+	splashes.SetColorForGroup( "desc", colors.main )
+	splashes.SetColorForGroup( "descGlow", colors.glow )
+	splashes.SetColorForGroup( "value", colors.main )
+
+	splashes.Display()
+	splashes.SetStartTime( Time() )
+
+	EmitSoundOnEntity( GetLocalViewPlayer(), "PlayerUI.SplashTextDisplay" )
+
 	// increment which hud elems to use next time
 	nextSplashIndexToUse++
 	if ( nextSplashIndexToUse >= NUM_SPLASH_LINES )
 		nextSplashIndexToUse = 0
-
-	if ( GetConVarInt( "delta_hud_show_xpsplash" ) == 2 )
-		ShouldShowMultiScoreTotal()
 }
 
 function UpdateStackingSplash( event, associatedEntity, pointValueOverride, multiplied = false )

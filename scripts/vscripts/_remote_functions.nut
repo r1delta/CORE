@@ -420,6 +420,7 @@ if ( IsMultiplayer() )
 	Remote.RegisterFunction( "ServerCallback_SurvivalTeamWipeout" )			// a survivor team was wiped out: survivor teams left
 	Remote.RegisterFunction( "ServerCallback_SurvivalBecameSpectre" )		// the player's team was wiped out and he respawned as a Spectre
 	Remote.RegisterFunction( "ServerCallback_SurvivalLootFitted" )			// the sight or mod the player asked for is on his weapon
+	Remote.RegisterFunction( "ServerCallback_SurvivalLifeTaken" )			// the player took a life from the ground
 	Remote.RegisterFunction( "ServerCallback_EnableStimmedForever" )
 
 
@@ -564,7 +565,6 @@ RegisterString( "#HEIST_TEAM_HACKED_PANEL" )
 RegisterString( "#HEIST_DATA_STOLEN" )
 
 // Survival
-RegisterString( "#SURVIVAL_ITEM_LIFE" )
 RegisterString( "#SURVIVAL_ITEM_LIFE_BY_FRIEDLY" )
 RegisterString( "#SURVIVAL_REVIVAL_BY_FRIEDLY" )
 

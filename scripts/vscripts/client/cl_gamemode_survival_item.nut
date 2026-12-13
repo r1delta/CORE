@@ -31,6 +31,7 @@ function main()
 {
 	Globalize( DestroyAllItemIcon )
 	Globalize( ServerCallback_SurvivalLootFitted )
+	Globalize( ServerCallback_SurvivalLifeTaken )
 
 	// every loot item this client has
 	level.survivalLoot <- []
@@ -578,17 +579,19 @@ function LootUsePressed( player )
 	player.ClientCommand( "SurvivalLootPickup " + target.GetEntIndex() )
 }
 
-// The server put the attachment this client asked for on the weapon
+// The server put the attachment this client asked for on the weapon: a splash like the XP ones, the weapon it went on and
+// beside it the attachment
 function ServerCallback_SurvivalLootFitted()
 {
 	if ( level.lootRequest == null )
 		return
 
-	local announcement = CAnnouncement( level.lootRequest.name )
-	announcement.SetSubText( "#SURVIVAL_LOOT_FITTED" )
-	announcement.SetOptionalSubTextArgsArray( [ level.lootRequest.weaponName ] )
-	announcement.SetHideOnDeath( false )
-	AnnouncementFromClass( GetLocalViewPlayer(), announcement )
-
+	ShowTextSplash( "#SURVIVAL_LOOT_FITTED", level.lootRequest.weaponName, level.lootRequest.name )
 	level.lootRequest = null
+}
+
+// The local player took a life
+function ServerCallback_SurvivalLifeTaken()
+{
+	ShowTextSplash( "", "", "#SURVIVAL_LOOT_LIFE_SPLASH" )
 }

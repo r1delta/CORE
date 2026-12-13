@@ -430,7 +430,7 @@ function PickupItem( player, item )
 		case SURVIVAL_LOOT_LIFE:
 		{
 			ObtainLifeItem( player )
-			Remote.CallFunction_NonReplay( player, "ServerCallback_Announcement", GetStringID( "#SURVIVAL_ITEM_LIFE" ), 0 )
+			Remote.CallFunction_NonReplay( player, "ServerCallback_SurvivalLifeTaken" )
 			break
 		}
 	}
