@@ -112,7 +112,7 @@ const SURVIVAL_TRIOS = "survival_trios"	// the playlist of Survival in teams of 
 const FIRETEAM = "fireteam"		// four teams of three (TEAM_SURVIVAL0 to TEAM_SURVIVAL3) play Attrition against each other and a neutral AI force (TEAM_SPECTRE)
 const WINGMAN_FFA = "wffa"		// Free For All in teams of two (TEAM_SURVIVAL0 to TEAM_SURVIVAL7)
 
-const SURVIVAL_ITEM_ENABLE_DELAY = 12 // Survival: seconds an item crate stays hidden after it is created
+const SURVIVAL_ITEM_ENABLE_DELAY = 12 // Survival: seconds the loot of a spawn point stays hidden after it is created
 
 const MAX_TRACKED_CHALLENGES = 3
 

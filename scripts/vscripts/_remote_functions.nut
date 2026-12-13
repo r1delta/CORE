@@ -414,6 +414,7 @@ if ( IsMultiplayer() )
 	Remote.RegisterFunction( "ServerCallback_LifePointChanged" )			// lives left
 	Remote.RegisterFunction( "ServerCallback_FriendlyPlayerRespawned" )		// encoded EHandle of the teammate who respawned
 	Remote.RegisterFunction( "ServerCallback_SurvivalTeamWipeout" )			// a survivor team was wiped out: survivor teams left
+	Remote.RegisterFunction( "ServerCallback_SurvivalLootFitted" )			// the sight or mod the player asked for is on his weapon
 	Remote.RegisterFunction( "ServerCallback_EnableStimmedForever" )
 
 
@@ -573,6 +574,7 @@ RegisterString( "#SURVIVAL_ITEM_mp_weapon_sr_valkyrie" )
 RegisterString( "#SURVIVAL_ITEM_mp_weapon_mgl" )
 RegisterString( "#SURVIVAL_ITEM_mp_weapon_smr" )
 RegisterString( "#SURVIVAL_ITEM_mp_weapon_defender" )
+RegisterString( "#SURVIVAL_ITEM_mp_weapon_semipistol" )	// not at a spawn point: left on the ground for a weapon taken
 RegisterString( "#SURVIVAL_ITEM_LIFE" )
 RegisterString( "#SURVIVAL_ITEM_LIFE_BY_FRIEDLY" )
 RegisterString( "#SURVIVAL_REVIVAL_BY_FRIEDLY" )

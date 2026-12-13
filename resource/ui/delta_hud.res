@@ -167,7 +167,7 @@ Resource/UI/delta_hud.res
 		pin_to_sibling_corner		6
 	}
 
-	// Survival (cl_gamemode_survival_item.nut): world icon and distance of an item crate, one pair per crate that can be marked at once
+	// Survival (cl_gamemode_survival_item.nut): world icon and distance of a spawn point's loot, one pair per item that can be marked at once
 	SurvivalItemIcon_0
 	{
 		ControlName			ImagePanel
@@ -443,6 +443,153 @@ Resource/UI/delta_hud.res
 		textAlignment		center
 		fgcolor_override	"255 255 255 255"
 		zpos				240
+	}
+
+	// Survival (cl_gamemode_survival_item.nut): the picture over a sight or a mod lying nearby, which is small on the ground
+	SurvivalLootIcon_0
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_1
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_2
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_3
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_4
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_5
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_6
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+	SurvivalLootIcon_7
+	{
+		ControlName			ImagePanel
+		wide				24
+		tall				24
+		visible				0
+		image				HUD/progress_ring
+		scaleImage			1
+		drawColor			"255 255 255 255"
+		zpos				1
+	}
+
+	// Survival (cl_gamemode_survival_item.nut): what use does with the loot item the player looks at, under the crosshair,
+	// and under it what the item has on it, goes on or replaces
+	SurvivalLootPrompt
+	{
+		ControlName				Label
+		xpos					0
+		ypos					34
+		zpos					240
+		wide					512
+		tall					18
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+	SurvivalLootPromptLine_0
+	{
+		ControlName				Label
+		xpos					0
+		ypos					50
+		zpos					240
+		wide					512
+		tall					12
+		visible					0
+		font					HudFontSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+	SurvivalLootPromptLine_1
+	{
+		ControlName				Label
+		xpos					0
+		ypos					62
+		zpos					240
+		wide					512
+		tall					12
+		visible					0
+		font					HudFontSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
 	}
 
 	// Fix script error

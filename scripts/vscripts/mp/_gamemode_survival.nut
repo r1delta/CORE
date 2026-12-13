@@ -3,7 +3,8 @@
 // the players of every team that was wiped out. A survivor has one spare life; after that he respawns riff_respawn_delay seconds
 // later as long as a teammate is alive, and the team joins the Spectre team once all of them are dead at the same time. Kills
 // give the team XP, team levels give max health, health regen and a skill point,
-// and skill points buy the skills of _survival_skill_tree.nut. Item crates (mp/_gamemode_survival_item) give weapons and lives.
+// and skill points buy the skills of _survival_skill_tree.nut. Loot on the ground (mp/_gamemode_survival_item) gives weapons,
+// their sights and mods, and lives.
 // An evac dropship (mp/_evac_survival) ends the match: the survivors on board win, or the Spectre team if nobody gets away.
 
 level.playerTeam	<- {}		// entity index -> team the player last spawned on
@@ -74,7 +75,7 @@ function main()
 
 	PrecacheModel( IMC_SPECTRE_MODEL )
 	PrecacheModel( MILITIA_SPECTRE_MODEL )
-	PrecacheModel( LOADOUT_CRATE_MODEL )
+	SurvivalItem_Precache()
 
 	InitTeamData()
 	AddCallback_PlayerOrNPCKilled( Survival_OnPlayerOrNPCKilled )
@@ -461,8 +462,8 @@ function CustomPilotPreset( player, loadout )
 	loadout.primary = null
 	loadout.primaryMods = []
 	loadout.primaryAttachment = null
-	loadout.secondary = "mp_weapon_semipistol"
-	loadout.secondaryMods = ["ammo_max"]
+	loadout.secondary = SURVIVAL_SPAWN_PISTOL
+	loadout.secondaryMods = clone level.survivalPistolMods
 	loadout.sidearm = null
 	loadout.sidearmMods = []
 	loadout.ordnance = null
@@ -1282,11 +1283,11 @@ function EnableTitanBuild( player )
 	local PlayerIndex = player.GetPlayerIndex()
 	level.PlayerDatas[PlayerIndex].IsEnableTitanBuild = true
 
-	// the first Titanfall skill of the match: the crates hold the Charge Rifle and the Sidewinder more often (_gamemode_survival_item)
+	// the first Titanfall skill of the match: the Charge Rifle and the Sidewinder lie on the ground more often (_gamemode_survival_item)
 	if ( !level.survivalTitanSkillLearned )
 	{
 		level.survivalTitanSkillLearned = true
-		printt( "Survival: " + player.GetPlayerName() + " learned Titanfall first, more Charge Rifles and Sidewinders in the crates" )
+		printt( "Survival: " + player.GetPlayerName() + " learned Titanfall first, more Charge Rifles and Sidewinders on the ground" )
 	}
 
 	player.SetTitanRespawnTime( Time() + player.GetTitanBuildTime() )
@@ -1523,13 +1524,17 @@ function GivePrimaryWeapon( player, WeaponName )
 
 	local Weapon = GetPrimaryWeapon( player )
 	local takeWeaponName = ""
+	local attachments = []
 	if ( IsValid( Weapon ) )
 	{
 		takeWeaponName = Weapon.GetClassname()
+		// the weapon given again for the mods of a new skill keeps the sight and the mod it has on it
+		if ( takeWeaponName == WeaponName )
+			attachments = SurvivalLoot_GetAttachments( Weapon )
 		player.TakeWeapon( takeWeaponName )
 	}
 
-	thread GiveWeapon( player, WeaponName, takeWeaponName )
+	thread GiveWeapon( player, WeaponName, takeWeaponName, SurvivalLoot_GetWeaponMods( player, WeaponName, attachments ) )
 
 	print_digm( player.GetPlayerName() )
 }

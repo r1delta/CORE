@@ -14,6 +14,7 @@ function Cl_MapspawnMain()
 	IncludeScript( "_utility_shared" )
 	IncludeScript( "_utility_shared_all" )
 	IncludeScript( "_survival_skill_tree" )
+	IncludeScript( "_survival_loot" )
 	IncludeScript( "_utility_client" )
 
 	// sv_autobunnyhopping: both peers must register the identical program.

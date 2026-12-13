@@ -1,5 +1,5 @@
 // Survival, from Titanfall Online, client side: teams of survivors (TEAM_SURVIVAL0 and up, two or three players each) against the Spectre team
-// (TEAM_SPECTRE), which a survivor joins after running out of lives. The item crate world icons are in cl_gamemode_survival_item.nut
+// (TEAM_SPECTRE), which a survivor joins after running out of lives. The loot on the ground is in cl_gamemode_survival_item.nut
 // and the HUD in cl_gamemode_survival_hud.nut; what the closing ring shows is in cl_gamemode_survival_ring.nut. The scoreboard key
 // opens the skill menu (see ScoreboardButtonPressed in cl_scoreboard.nut).
 
