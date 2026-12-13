@@ -2069,11 +2069,45 @@ function MainHud_UpdateWeapons( cockpit, player )
 	if ( player.IsTitan() )
 		return
 
+	// The slot under the weapon's name: the anti-titan weapon and the key that takes it out. A Pilot without one (a
+	// survivor of Survival) has the weapon he does not hold there instead, with its key: weaponSelectPrimary0 and
+	// weaponSelectPrimary1 take out the first and the second main weapon.
 	local weapon = player.GetOrdnanceWeapon()
+	local hint = "%weaponSelectOrdnance%"
 
-	if ( weapon && weapon.GetWeaponInfoFileKeyField( "hud_icon" ) )
+	if ( !weapon )
 	{
-		SetDpadIcon( player, BUTTON_DPAD_LEFT, weapon.GetWeaponInfoFileKeyField( "hud_icon" ) )
+		local mainWeapons = player.GetMainWeapons()
+
+		// while an offhand weapon is the active one, the weapon held before it still is the one held
+		local activeWeapon = player.GetActiveWeapon()
+		if ( ArrayContains( mainWeapons, activeWeapon ) )
+			cockpit.s.heldMainWeapon <- activeWeapon
+
+		if ( mainWeapons.len() > 1 && "heldMainWeapon" in cockpit.s )
+		{
+			foreach ( index, mainWeapon in mainWeapons )
+			{
+				if ( mainWeapon == cockpit.s.heldMainWeapon || index > 1 )
+					continue
+
+				weapon = mainWeapon
+				hint = "%weaponSelectPrimary" + index + "%"
+				break
+			}
+		}
+	}
+
+	local icon = weapon ? GetWeaponDpadIcon( weapon ) : null
+	if ( icon )
+	{
+		if ( !( "dpadLeftHint" in cockpit.s ) || cockpit.s.dpadLeftHint != hint )
+		{
+			cockpit.s.dpadLeftHint <- hint
+			cockpit.s.dpadHints[BUTTON_DPAD_LEFT].SetText( hint )
+		}
+
+		SetDpadIcon( player, BUTTON_DPAD_LEFT, icon )
 		SetDpadTitle( player, BUTTON_DPAD_LEFT, "" )
 		SetDpadDesc( player, BUTTON_DPAD_LEFT, weapon.GetWeaponPrintName() )
 
@@ -2083,6 +2117,27 @@ function MainHud_UpdateWeapons( cockpit, player )
 	{
 		HideDpadIcon( player, BUTTON_DPAD_LEFT )
 	}
+}
+
+// A weapon's picture for the slot: its own (hud_icon: the anti-titan weapons have one), or else the silhouette made of
+// its picture in the menus, which the Pilot primary weapons and sidearms have (materials/vgui/hud/dpad_weapon_*, made by
+// tools/port-work/survival/weapon_silhouettes.py). null for a weapon without either.
+function GetWeaponDpadIcon( weapon )
+{
+	local icon = weapon.GetWeaponInfoFileKeyField( "hud_icon" )
+	if ( icon )
+		return icon
+
+	local classname = weapon.GetClassname()
+	if ( !ItemDefined( classname ) )
+		return null
+
+	local weaponType = GetItemType( classname )
+	if ( weaponType != itemType.PILOT_PRIMARY && weaponType != itemType.PILOT_SIDEARM )
+		return null
+
+	local image = split( GetItemImage( classname ), "/" )
+	return "HUD/dpad_" + image[ image.len() - 1 ]
 }
 
 function ServerCallback_UpdateBurnCardTitle()
