@@ -250,6 +250,17 @@ if ( IsMultiplayer() )
 	RegisterServerVar( "switchedSides", null )
 	RegisterServerVar( "replayDisabled", false )
 
+	if ( GAMETYPE == SURVIVAL )
+	{
+		// The closing ring's rounds (mp/_survival_ring.nut)
+		RegisterServerVar( "survivalRingRound", 0 )				// the round that is on, from 1; 0 without one
+		RegisterServerVar( "survivalRingClosing", false )		// the ring closes; it stands still otherwise
+		RegisterServerVar( "survivalRingChangeTime", 0.0 )		// Time() it begins to close, or is done closing
+		RegisterServerVar( "survivalRingRoundX", 0.0 )			// the circle the ring closes to in this round
+		RegisterServerVar( "survivalRingRoundY", 0.0 )
+		RegisterServerVar( "survivalRingRoundRadius", 0.0 )		// 0 without one
+	}
+
 	if ( GAMETYPE == BIG_BROTHER )
 	{
 		// [LJS] bigbrother ??�� ?�치 ?�는지 ?�했?��? Check

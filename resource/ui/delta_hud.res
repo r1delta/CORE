@@ -1,156 +1,148 @@
 Resource/UI/delta_hud.res
 {
-	// Survival (cl_gamemode_survival_hud.nut): the left side readout, top to bottom: own health and lives, team XP and level,
-	// teams and survivors left, the teammates (one row each, two for a team of three) with the time until that player respawns
-	SurvivalMyHPLabel
+	// Survival (cl_gamemode_survival_hud.nut): at the top right, under the game's version, three dark chips side by side:
+	// the players the local player has killed after a skull, the teams left, and the survivors left before the scoreboard's
+	// Pilot icon. They are flat; the rest of Survival's HUD is the cockpit's (scripts/screens/survival_hud.res).
+	// An offset of a pinned element goes away from the corner of the sibling it is pinned to. An image does not pin to the
+	// safe area here, a label does: the survivors' number is where the chips hang.
+	SurvivalAlivePilotLabel
 	{
 		ControlName				Label
-		xpos					30
-		ypos					162
+		xpos					-18
+		ypos					-14
 		zpos					1000
-		wide					400
-		tall					20
-		visible					0
-		font					HudFontMed
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 255 255 255"
-	}
-
-	SurvivalTeamPointLabel
-	{
-		ControlName				Label
-		zpos					1000
-		wide					400
-		tall					18
+		wide					20
+		tall					16
 		visible					0
 		font					HudFontMedSmall
 		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
+		textAlignment			east
 		fgcolor_override		"255 255 255 255"
 
-		pin_to_sibling				SurvivalMyHPLabel
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		1
+	}
+
+	SurvivalAlivePilotBG
+	{
+		ControlName				ImagePanel
+		xpos					18
+		zpos					999
+		wide					40
+		tall					16
+		visible					0
+		image					HUD/white
+		scaleImage				1
+		drawColor				"0 0 0 140"
+
+		pin_to_sibling				SurvivalAlivePilotLabel
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		1
+	}
+
+	SurvivalAlivePilotIcon
+	{
+		ControlName				ImagePanel
+		xpos					-3
+		ypos					-1
+		zpos					1000
+		wide					14
+		tall					14
+		visible					0
+		image					../ui/menu/scoreboard/sb_icon_pilot_kills
+		scaleImage				1
+		drawColor				"255 255 255 255"
+
+		pin_to_sibling				SurvivalAlivePilotBG
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		1
+	}
+
+	SurvivalAliveTeamBG
+	{
+		ControlName				ImagePanel
+		xpos					4
+		zpos					999
+		wide					86
+		tall					16
+		visible					0
+		image					HUD/white
+		scaleImage				1
+		drawColor				"0 0 0 140"
+
+		pin_to_sibling				SurvivalAlivePilotBG
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		0
 	}
 
 	SurvivalAliveTeamLabel
 	{
 		ControlName				Label
 		zpos					1000
-		wide					400
-		tall					15
+		wide					86
+		tall					16
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		allCaps					1
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SurvivalAliveTeamBG
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+
+	SurvivalKillsBG
+	{
+		ControlName				ImagePanel
+		xpos					4
+		zpos					999
+		wide					40
+		tall					16
+		visible					0
+		image					HUD/white
+		scaleImage				1
+		drawColor				"0 0 0 140"
+
+		pin_to_sibling				SurvivalAliveTeamBG
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		0
+	}
+
+	SurvivalKillsIcon
+	{
+		ControlName				ImagePanel
+		xpos					-3
+		ypos					-1
+		zpos					1000
+		wide					14
+		tall					14
+		visible					0
+		image					../ui/menu/scoreboard/sb_icon_deaths
+		scaleImage				1
+		drawColor				"255 255 255 255"
+
+		pin_to_sibling				SurvivalKillsBG
+		pin_corner_to_sibling		0
+		pin_to_sibling_corner		0
+	}
+
+	SurvivalKillsLabel
+	{
+		ControlName				Label
+		xpos					3
+		zpos					1000
+		wide					20
+		tall					14
 		visible					0
 		font					HudFontMedSmall
 		labelText				""
 		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
 		fgcolor_override		"255 255 255 255"
 
-		pin_to_sibling				SurvivalTeamPointLabel
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
-	}
-
-	SurvivalAlivePilotLabel
-	{
-		ControlName				Label
-		zpos					1000
-		wide					400
-		tall					15
-		visible					0
-		font					HudFontMedSmall
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 255 255 255"
-
-		pin_to_sibling				SurvivalAliveTeamLabel
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
-	}
-
-	SurvivalTeamMemberLabel_0
-	{
-		ControlName				Label
-		ypos					4
-		zpos					1000
-		wide					400
-		tall					25
-		visible					0
-		font					HudFontMed
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 255 255 255"
-
-		pin_to_sibling				SurvivalAlivePilotLabel
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
-	}
-
-	SurvivalTeamMemberTimer_0
-	{
-		ControlName				Label
-		xpos					10
-		zpos					1000
-		wide					400
-		tall					25
-		visible					0
-		font					HudFontMed
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 0 0 255"
-
-		pin_to_sibling				SurvivalTeamMemberLabel_0
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		1
-	}
-
-	SurvivalTeamMemberLabel_1
-	{
-		ControlName				Label
-		zpos					1000
-		wide					400
-		tall					25
-		visible					0
-		font					HudFontMed
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 255 255 255"
-
-		pin_to_sibling				SurvivalTeamMemberLabel_0
-		pin_corner_to_sibling		0
-		pin_to_sibling_corner		2
-	}
-
-	SurvivalTeamMemberTimer_1
-	{
-		ControlName				Label
-		xpos					10
-		zpos					1000
-		wide					400
-		tall					25
-		visible					0
-		font					HudFontMed
-		labelText				""
-		textAlignment			west
-		auto_wide_tocontents	1
-		allCaps					1
-		fgcolor_override		"255 0 0 255"
-
-		pin_to_sibling				SurvivalTeamMemberLabel_1
+		pin_to_sibling				SurvivalKillsIcon
 		pin_corner_to_sibling		0
 		pin_to_sibling_corner		1
 	}

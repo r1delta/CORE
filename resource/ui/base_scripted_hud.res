@@ -25,6 +25,7 @@
 #base "MPSpectator.res"
 #base "HudMinimapFullscreen.res"
 #base "HudMinimapRing.res"
+#base "HudSurvivalRing.res"
 #base "HudCoopEOG.res"
 #base "HudRanked.res"
 #base "HudRanked2X.res"

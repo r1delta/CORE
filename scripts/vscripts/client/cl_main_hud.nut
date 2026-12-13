@@ -3330,8 +3330,12 @@ function RoundScoreThink( vgui, player )
 			scoreboardProgressBars.Enemy_Number.SetAutoText( "", HATT_ENEMY_TEAM_ROUND_SCORE, 0 )
 		}
 
-		scoreboardProgressBars.ScoresFriendly.SetBarProgressRemap( 0, level.scoreLimit[friendlyTeam], 0.011, 0.96 )
-		scoreboardProgressBars.ScoresEnemy.SetBarProgressRemap( 0, level.scoreLimit[enemyTeam], 0.011, 0.96 )
+		// a mode that fills the bars with something else keeps its own range for them (Survival: cl_gamemode_survival_hud.nut)
+		if ( !( "scoreBarsScripted" in vgui.s ) )
+		{
+			scoreboardProgressBars.ScoresFriendly.SetBarProgressRemap( 0, level.scoreLimit[friendlyTeam], 0.011, 0.96 )
+			scoreboardProgressBars.ScoresEnemy.SetBarProgressRemap( 0, level.scoreLimit[enemyTeam], 0.011, 0.96 )
+		}
 		wait 1.0
 	}
 }
