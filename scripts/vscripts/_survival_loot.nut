@@ -23,6 +23,30 @@ const SURVIVAL_LOOT_USE_RANGE = 120		// from the player's eyes to the item
 
 const SURVIVAL_SPAWN_PISTOL = "mp_weapon_semipistol"	// the Hammond P2011 every survivor spawns with (CustomPilotPreset)
 
+// The anti-Titan weapons a player takes from the ground are given as these weapons (scripts/weapons/mp_weapon_survival_*):
+// the same weapons in one of the two weapon slots, so that a player's two guns can be any two, and the weapon switch
+// goes between them. Everything else knows them by the weapon they are (SurvivalLoot_WeaponRef).
+SURVIVAL_WEAPON_CLASSES <- {
+	mp_weapon_mgl = "mp_weapon_survival_mgl",
+	mp_weapon_smr = "mp_weapon_survival_smr",
+	mp_weapon_defender = "mp_weapon_survival_defender"
+}
+SURVIVAL_WEAPON_REFS <- {}
+foreach ( weaponRef, weaponClass in SURVIVAL_WEAPON_CLASSES )
+	SURVIVAL_WEAPON_REFS[ weaponClass ] <- weaponRef
+
+// The class a weapon is given as
+function SurvivalLoot_WeaponClass( weaponRef )
+{
+	return weaponRef in SURVIVAL_WEAPON_CLASSES ? SURVIVAL_WEAPON_CLASSES[ weaponRef ] : weaponRef
+}
+
+// The weapon a weapon's class is: its menu item, the loot it leaves, its name and its damage source
+function SurvivalLoot_WeaponRef( weaponClass )
+{
+	return weaponClass in SURVIVAL_WEAPON_REFS ? SURVIVAL_WEAPON_REFS[ weaponClass ] : weaponClass
+}
+
 // The outline of a weapon on the ground: a hull around the weapon, with the bodygroups of the weapon's own model
 // (tools/port-work/survival/loot_models.py makes one for each weapon of level.lootOutlineWeapons)
 function SurvivalLoot_GetOutlineModel( weaponRef )
@@ -52,15 +76,16 @@ function SurvivalLoot_DecodeName( name )
 	return { kind = parts[1], ref = parts[2], mods = parts[3] == "-" ? [] : split( parts[3], "," ), flags = parts[4].tointeger(), openTime = parts[5].tofloat() }
 }
 
-// Whether the mod is a sight or a mod the weapon has in the menus
+// Whether the mod is a sight or a mod the weapon has in the menus. weaponRef may be a weapon's class.
 function SurvivalLoot_Fits( weaponRef, mod )
 {
+	weaponRef = SurvivalLoot_WeaponRef( weaponRef )
 	return ItemDefined( weaponRef ) && "subitems" in GetItemData( weaponRef ) && SubitemDefined( weaponRef, mod )
 }
 
 function SurvivalLoot_IsSight( weaponRef, mod )
 {
-	return GetSubitemType( weaponRef, mod ) == itemType.PILOT_PRIMARY_ATTACHMENT
+	return GetSubitemType( SurvivalLoot_WeaponRef( weaponRef ), mod ) == itemType.PILOT_PRIMARY_ATTACHMENT
 }
 
 // The attachments on a weapon. Its other mods are a Survival skill's, which stay with the player.
@@ -121,22 +146,12 @@ function SurvivalLoot_ReplacedAttachment( weapon, mod )
 	return null
 }
 
-// The weapon of the player that a weapon taken from the ground takes the place of: the anti-Titan weapon he has for an
-// anti-Titan weapon, then, with two guns, the Hammond he spawned with, then for any other weapon his primary, the one in
-// his hands if he has two. null with one gun, which he keeps.
-function SurvivalLoot_ReplacedWeapon( player, isAntiTitan )
+// The weapon of the player that a weapon taken from the ground takes the place of. A player has two guns, any two (an
+// anti-Titan weapon is given in a regular weapon slot, SurvivalLoot_WeaponClass): with one gun he keeps it; with two,
+// the Hammond he spawned with goes first, then the one in his hands.
+function SurvivalLoot_ReplacedWeapon( player )
 {
 	local weapons = player.GetMainWeapons()
-
-	if ( isAntiTitan )
-	{
-		foreach ( weapon in weapons )
-		{
-			if ( SurvivalLoot_IsAntiTitanWeapon( weapon.GetClassname() ) )
-				return weapon
-		}
-	}
-
 	if ( weapons.len() < 2 )
 		return null
 
@@ -146,28 +161,15 @@ function SurvivalLoot_ReplacedWeapon( player, isAntiTitan )
 			return weapon
 	}
 
-	if ( isAntiTitan )
-		return null
-
 	local active = player.GetActiveWeapon()
-	if ( active != null && ArrayContains( weapons, active ) && SurvivalLoot_IsPrimaryWeapon( active.GetClassname() ) )
+	if ( active != null && ArrayContains( weapons, active ) )
 		return active
 
-	foreach ( weapon in weapons )
-	{
-		if ( SurvivalLoot_IsPrimaryWeapon( weapon.GetClassname() ) )
-			return weapon
-	}
-	return null
-}
-
-// By the weapon's kind in the menus. (The weapon files do not all say: the Charge Rifle's has no is_anti_titan.)
-function SurvivalLoot_IsAntiTitanWeapon( weaponRef )
-{
-	return ItemDefined( weaponRef ) && GetItemType( weaponRef ) == itemType.PILOT_SECONDARY
+	return weapons[0]
 }
 
 function SurvivalLoot_IsPrimaryWeapon( weaponRef )
 {
+	weaponRef = SurvivalLoot_WeaponRef( weaponRef )
 	return ItemDefined( weaponRef ) && GetItemType( weaponRef ) == itemType.PILOT_PRIMARY
 }

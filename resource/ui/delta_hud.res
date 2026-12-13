@@ -207,6 +207,37 @@ Resource/UI/delta_hud.res
 		pin_to_sibling_corner		8
 	}
 
+	// Survival (cl_gamemode_survival_item.nut ShowLifeSplash): "+1 Life", centred just above the XP splashes (whose first
+	// line is about 107 below the centre), in their font with its glow behind
+	SurvivalLifeSplash
+	{
+		ControlName				Label
+		xpos					c-200
+		ypos					c82
+		zpos					101
+		wide					400
+		tall					20
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+	}
+	SurvivalLifeSplashGlow
+	{
+		ControlName				Label
+		xpos					c-200
+		ypos					c82
+		zpos					100
+		wide					400
+		tall					20
+		visible					0
+		font					HudFontMedSmallGlow
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+	}
+
 	// Survival (cl_gamemode_survival_item.nut): world icon and distance of a spawn point's loot, one pair per item that can be marked at once
 	SurvivalItemIcon_0
 	{

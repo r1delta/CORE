@@ -2846,7 +2846,7 @@ function ClientCodeCallback_OnSelectedWeaponChanged( selectedWeapon )
 		return
 
 	local cockpit = player.GetCockpit()
-	switch ( selectedWeapon.GetClassname() )
+	switch ( SurvivalLoot_WeaponRef( selectedWeapon.GetClassname() ) )	// Survival's Charge Rifle has a class of its own
 	{
 		case "mp_titanweapon_arc_cannon":
 			DisplayChargeAmmoBar( selectedWeapon, player, GetArcCannonChargeFraction( selectedWeapon ), 0, cockpit )

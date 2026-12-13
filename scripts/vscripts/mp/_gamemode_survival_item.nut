@@ -363,7 +363,7 @@ function GiveWeapon( player, name, takeWeaponName, mods, activate = true, ammo =
 }
 
 // The mods a weapon is given with: the attachments, for a primary weapon the mods of the player's skills, and the
-// Hammond's own
+// Hammond's own. weaponRef may be a weapon's class.
 function SurvivalLoot_GetWeaponMods( player, weaponRef, attachments )
 {
 	local mods = clone attachments
@@ -396,15 +396,15 @@ function PickupItem( player, item )
 		case SURVIVAL_LOOT_WEAPON:
 		{
 			local takeWeaponName = ""
-			local replaced = SurvivalLoot_ReplacedWeapon( player, SurvivalLoot_IsAntiTitanWeapon( loot.ref ) )
+			local replaced = SurvivalLoot_ReplacedWeapon( player )
 			if ( replaced != null )
 			{
 				takeWeaponName = replaced.GetClassname()
-				SurvivalLoot_Leave( item, { kind = SURVIVAL_LOOT_WEAPON, ref = takeWeaponName, mods = SurvivalLoot_GetAttachments( replaced ) } )
+				SurvivalLoot_Leave( item, { kind = SURVIVAL_LOOT_WEAPON, ref = SurvivalLoot_WeaponRef( takeWeaponName ), mods = SurvivalLoot_GetAttachments( replaced ) } )
 				player.TakeWeapon( takeWeaponName )
 			}
 
-			thread GiveWeapon( player, loot.ref, takeWeaponName, SurvivalLoot_GetWeaponMods( player, loot.ref, loot.mods ) )
+			thread GiveWeapon( player, SurvivalLoot_WeaponClass( loot.ref ), takeWeaponName, SurvivalLoot_GetWeaponMods( player, loot.ref, loot.mods ) )
 			break
 		}
 		case SURVIVAL_LOOT_ATTACHMENT:

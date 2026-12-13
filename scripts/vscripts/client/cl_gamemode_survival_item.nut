@@ -54,6 +54,8 @@ function main()
 	RegisterConCommandTriggeredCallback( "+use", LootUsePressed )
 	RegisterConCommandTriggeredCallback( "+useAndReload", LootUsePressed )	// a gamepad's
 
+	level.lifeSplash <- null	// the "+1 Life" popup's labels, made the first time it shows (ShowLifeSplash)
+
 	thread UpdateItemIconsThink()
 	thread LootPromptThink()
 }
@@ -73,8 +75,10 @@ function GetLootWeaponIcon( weaponRef )
 	return "HUD/dpad_" + image[ image.len() - 1 ]
 }
 
+// weaponRef may be a weapon's class (SurvivalLoot_WeaponRef)
 function GetLootWeaponName( weaponRef )
 {
+	weaponRef = SurvivalLoot_WeaponRef( weaponRef )
 	return ItemDefined( weaponRef ) ? GetItemName( weaponRef ) : weaponRef
 }
 
@@ -438,7 +442,7 @@ function GetLootPrompt( player, loot )
 			else if ( loot.mods.len() > 1 )
 				prompt.lines.append( [ "#SURVIVAL_LOOT_WITH_2", GetSubitemName( loot.ref, loot.mods[0] ), GetSubitemName( loot.ref, loot.mods[1] ) ] )
 
-			local replaced = SurvivalLoot_ReplacedWeapon( player, SurvivalLoot_IsAntiTitanWeapon( loot.ref ) )
+			local replaced = SurvivalLoot_ReplacedWeapon( player )
 			if ( replaced != null )
 				prompt.lines.append( [ "#SURVIVAL_LOOT_REPLACES", GetLootWeaponName( replaced.GetClassname() ) ] )
 			break
@@ -455,7 +459,7 @@ function GetLootPrompt( player, loot )
 				break
 			}
 
-			local weaponRef = weapon.GetClassname()
+			local weaponRef = SurvivalLoot_WeaponRef( weapon.GetClassname() )
 			prompt.title = [ "#SURVIVAL_LOOT_PROMPT", GetSubitemName( weaponRef, loot.ref ) ]
 			prompt.lines.append( [ "#SURVIVAL_LOOT_FITS", GetLootWeaponName( weaponRef ) ] )
 
@@ -572,7 +576,7 @@ function LootUsePressed( player )
 		if ( weapon == null )
 			return
 
-		local weaponRef = weapon.GetClassname()
+		local weaponRef = SurvivalLoot_WeaponRef( weapon.GetClassname() )
 		level.lootRequest = { name = GetSubitemName( weaponRef, loot.ref ), weaponName = GetLootWeaponName( weaponRef ) }
 	}
 
@@ -593,5 +597,45 @@ function ServerCallback_SurvivalLootFitted()
 // The local player took a life
 function ServerCallback_SurvivalLifeTaken()
 {
-	ShowTextSplash( "", "", "#SURVIVAL_LOOT_LIFE_SPLASH" )
+	thread ShowLifeSplash()
+}
+
+// "+1 Life" in the middle of the screen just above the XP splashes, in the Rank Chip's green, shown and faded as they are
+function ShowLifeSplash()
+{
+	if ( IsWatchingKillReplay() )
+		return
+
+	if ( level.lifeSplash == null )
+		level.lifeSplash = { text = HudElement( "SurvivalLifeSplash" ), glow = HudElement( "SurvivalLifeSplashGlow" ), shownAt = 0 }
+
+	local splash = level.lifeSplash
+	local shownAt = Time()
+	splash.shownAt = shownAt
+
+	// full alpha again after the last one faded out
+	local main = StringToColors( RANKED_SPLASH_COLORS_MAIN_STRING )
+	local glow = StringToColors( RANKED_SPLASH_COLORS_GLOW_STRING )
+	splash.text.SetColor( main.r, main.g, main.b, 255 )
+	splash.glow.SetColor( glow.r, glow.g, glow.b, 255 )
+	foreach ( label in [ splash.text, splash.glow ] )
+	{
+		label.SetText( "#SURVIVAL_LOOT_LIFE_SPLASH" )
+		label.Show()
+	}
+	EmitSoundOnEntity( GetLocalViewPlayer(), "PlayerUI.SplashTextDisplay" )
+
+	wait SPLASH_DURATION - SPLASH_FADE_OUT_DURATION
+	if ( splash.shownAt != shownAt )	// taken again meanwhile: that one shows now
+		return
+
+	foreach ( label in [ splash.text, splash.glow ] )
+		label.FadeOverTime( 0, SPLASH_FADE_OUT_DURATION )
+
+	wait SPLASH_FADE_OUT_DURATION
+	if ( splash.shownAt != shownAt )
+		return
+
+	foreach ( label in [ splash.text, splash.glow ] )
+		label.Hide()
 }

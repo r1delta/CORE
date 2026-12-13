@@ -1581,6 +1581,19 @@ function GivePrimaryWeapon( player, WeaponName )
 			attachments = SurvivalLoot_GetAttachments( Weapon )
 		player.TakeWeapon( takeWeaponName )
 	}
+	else if ( player.GetMainWeapons().len() >= 2 )
+	{
+		// a player has two guns: without a primary, his Hammond makes room for it (an anti-Titan weapon is his other gun)
+		foreach ( weapon in player.GetMainWeapons() )
+		{
+			if ( weapon.GetClassname() == SURVIVAL_SPAWN_PISTOL )
+			{
+				takeWeaponName = SURVIVAL_SPAWN_PISTOL
+				player.TakeWeapon( takeWeaponName )
+				break
+			}
+		}
+	}
 
 	thread GiveWeapon( player, WeaponName, takeWeaponName, SurvivalLoot_GetWeaponMods( player, WeaponName, attachments ) )
 

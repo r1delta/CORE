@@ -1,0 +1,7 @@
+// Survival: the Charge Rifle in one of the two weapon slots instead of the anti-Titan slot (the slot comes from
+// "ordnance", which no mod can change), so it is one of a player's two guns. Everything else is mp_weapon_defender's.
+#base "mp_weapon_defender.txt"
+WeaponData
+{
+	"ordnance"										"0"
+}
