@@ -405,7 +405,6 @@ function PickupItem( player, item )
 			}
 
 			thread GiveWeapon( player, loot.ref, takeWeaponName, SurvivalLoot_GetWeaponMods( player, loot.ref, loot.mods ) )
-			Remote.CallFunction_NonReplay( player, "ServerCallback_Announcement", GetStringID( "#SURVIVAL_ITEM_" + loot.ref ), 0 )
 			break
 		}
 		case SURVIVAL_LOOT_ATTACHMENT:
