@@ -46,11 +46,17 @@ function main()
 	file.requested <- {}			// asked of the server since its last state: skill codes, and "type" for a tech type
 
 	// Tech types in the order the SelectTechtree command numbers them. skills: the type's own branch (g_BaseSkills in
-	// neosurvival.js). tactical: the ability the server gives for the type.
+	// neosurvival.js). tactical: the ability the server gives for the type. desc: what that ability does in this mode, and
+	// coolDesc and durationDesc what the branch's cooldown and duration skills make of it. Their numbers are the weapon
+	// files' fire_rate (the cooldown, from when the ability is used) and fire_duration, times 1.5 with cooltime_x15 and
+	// duration_x15.
 	file.techTypes <- [
-		{ name = "#TECH_ASSASSIN_TEXT", uses = "#SKILL_ASSASSIN_TEXT", tactical = "mp_ability_cloak", skills = [ 1, 11, 12, 13 ] },
-		{ name = "#TECH_ENGINEER_TEXT", uses = "#SKILL_ENGINEER_TEXT", tactical = "mp_ability_sonar", skills = [ 2, 14, 15, 16 ] },
-		{ name = "#TECH_SUPER_HUMAN_TEXT", uses = "#SKILL_SUPER_HUMAN_TEXT", tactical = "mp_ability_heal", skills = [ 3, 17, 18, 19 ] }
+		{ name = "#TECH_ASSASSIN_TEXT", tactical = "mp_ability_cloak", skills = [ 1, 11, 12, 13 ],
+			desc = "#SURVIVAL_TACTICAL_DESC_CLOAK", coolDesc = "#SURVIVAL_SKILLS_DESC_COOL_TIME_CLOAK", durationDesc = "#SURVIVAL_SKILLS_DESC_DURATION_CLOAK" },
+		{ name = "#TECH_ENGINEER_TEXT", tactical = "mp_ability_sonar", skills = [ 2, 14, 15, 16 ],
+			desc = "#SURVIVAL_TACTICAL_DESC_RADAR", coolDesc = "#SURVIVAL_SKILLS_DESC_COOL_TIME_RADAR", durationDesc = "#SURVIVAL_SKILLS_DESC_DURATION_RADAR" },
+		{ name = "#TECH_SUPER_HUMAN_TEXT", tactical = "mp_ability_heal", skills = [ 3, 17, 18, 19 ],
+			desc = "#SURVIVAL_TACTICAL_DESC_STIM", coolDesc = "#SURVIVAL_SKILLS_DESC_COOL_TIME_STIM", durationDesc = "#SURVIVAL_SKILLS_DESC_DURATION_STIM" }
 	]
 
 	// The skills every tech type has, by button slot (slot 4 was Movement Speed 1, the survivors' speed without skills now):
@@ -65,10 +71,10 @@ function main()
 	file.skillInfo <- {}
 	foreach ( techType in file.techTypes )
 	{
-		file.skillInfo[ techType.skills[0] ] <- { image = null, desc = null }
-		file.skillInfo[ techType.skills[1] ] <- { image = items + "passive_icons/power_cell", desc = "#SURVIVAL_SKILLS_DESC_COOL_TIME" }
+		file.skillInfo[ techType.skills[0] ] <- { image = null, desc = techType.desc }
+		file.skillInfo[ techType.skills[1] ] <- { image = items + "passive_icons/power_cell", desc = techType.coolDesc }
 		file.skillInfo[ techType.skills[2] ] <- { image = null, desc = null }	// the Pilot Kit's own picture and description
-		file.skillInfo[ techType.skills[3] ] <- { image = items + "passive_icons/doomed_time", desc = "#SURVIVAL_SKILLS_DESC_DURATION" }
+		file.skillInfo[ techType.skills[3] ] <- { image = items + "passive_icons/doomed_time", desc = techType.durationDesc }
 	}
 	// the Radar type's Minion Detector is not the Pilot Kit: it reaches SURVIVAL_MINION_DETECTOR_RADIUS (mp/_gamemode_survival.nut)
 	file.skillInfo[ 15 ] <- { image = items + "passive_icons/minimap_ai", desc = "#SURVIVAL_SKILLS_DESC_MINION_DETECTOR" }
@@ -115,6 +121,16 @@ function InitSurvivalSkillsMenu( menu )
 		file.typeButtons[ techType ] <- button
 	}
 	Assert( file.typeButtons.len() == file.techTypes.len(), "survival_skills_types.res does not have one button per tech type" )
+
+	// LblSkillDesc takes the heights of LblSkillCost and LblSkillRequires below it while they have nothing to say
+	// (SurvivalSkills_FitDescription)
+	file.labelHeights <- {}
+	file.labelEmpty <- {}
+	foreach ( name in [ "LblSkillDesc", "LblSkillCost", "LblSkillRequires" ] )
+	{
+		file.labelHeights[ name ] <- menu.GetChild( name ).GetSize()[1]
+		file.labelEmpty[ name ] <- false
+	}
 
 	file.autoSpendButton = GetElementsByClassname( menu, "SurvivalAutoSpendButtonClass" )[0]
 	file.autoSpendButton.AddEventHandler( UIE_CLICK, Bind( SurvivalSkills_OnAutoSpendButton_Activate ) )
@@ -476,6 +492,9 @@ function SurvivalSkills_SetButtonPicture( button, picture, alpha )
 // Sets one of the info panel's labels; arg fills the text's %s1.
 function SurvivalSkills_SetInfoText( labelName, text, arg = null )
 {
+	if ( labelName in file.labelEmpty )
+		file.labelEmpty[ labelName ] = text == ""
+
 	local label = file.menu.GetChild( labelName )
 	if ( arg == null )
 		label.SetText( text )
@@ -510,6 +529,27 @@ function SurvivalSkills_UpdateInfoPanel()
 		SurvivalSkills_UpdateTechTypeInfo( button.s.techType )
 	else
 		SurvivalSkills_UpdateAutoSpendInfo()
+
+	SurvivalSkills_FitDescription()
+}
+
+// The tacticals' descriptions are long: the description runs on into the places of the cost and requirement lines while
+// those are empty
+function SurvivalSkills_FitDescription()
+{
+	local descHeight = file.labelHeights[ "LblSkillDesc" ]
+	foreach ( name in [ "LblSkillCost", "LblSkillRequires" ] )
+	{
+		local height = file.labelHeights[ name ]
+		if ( file.labelEmpty[ name ] )
+		{
+			descHeight += height
+			height = 0
+		}
+		file.menu.GetChild( name ).SetHeight( height )
+	}
+
+	file.menu.GetChild( "LblSkillDesc" ).SetHeight( descHeight )
 }
 
 function SurvivalSkills_UpdateSkillInfo( code, techType )
@@ -533,9 +573,9 @@ function SurvivalSkills_UpdateSkillInfo( code, techType )
 	else
 		SurvivalSkills_SetInfoText( "LblSkillDesc", info.desc )
 
-	if ( code == file.techTypes[ techType ].skills[0] )
-		SurvivalSkills_SetInfoText( "LblSkillCost", "#SURVIVAL_SKILLS_TECH_TYPE", file.techTypes[ techType ].name )
-	else if ( state == eSurvivalSkillState.LEARNED )
+	// nothing to pay for a learned skill, as for the tech type's own tactical, whose long description takes the cost line's
+	// place (LblTechType shows the tech type)
+	if ( state == eSurvivalSkillState.LEARNED || code == file.techTypes[ techType ].skills[0] )
 		SurvivalSkills_SetInfoText( "LblSkillCost", "" )
 	else
 		SurvivalSkills_SetInfoText( "LblSkillCost", "#SURVIVAL_SKILLS_COST" )
@@ -571,11 +611,13 @@ function SurvivalSkills_UpdateTechTypeInfo( index )
 {
 	local techType = file.techTypes[ index ]
 
+	// what the tactical does, with all the room there is: the button already says which tactical the type uses, and the
+	// Auto-Spend switch shows its own state
 	SurvivalSkills_SetInfoPicture( SurvivalSkills_GetItemPicture( techType.tactical ) )
 	SurvivalSkills_SetInfoText( "LblSkillName", techType.name )
-	SurvivalSkills_SetInfoText( "LblSkillDesc", GetItemLongDescription( techType.tactical ) )
-	SurvivalSkills_SetInfoText( "LblSkillCost", techType.uses )
-	SurvivalSkills_SetInfoText( "LblSkillRequires", file.autoSpend ? "#SURVIVAL_SKILLS_AUTO_ON" : "#SURVIVAL_SKILLS_AUTO_OFF" )
+	SurvivalSkills_SetInfoText( "LblSkillDesc", techType.desc )
+	SurvivalSkills_SetInfoText( "LblSkillCost", "" )
+	SurvivalSkills_SetInfoText( "LblSkillRequires", "" )
 	SurvivalSkills_SetInfoText( "LblSkillStatus", "#SURVIVAL_SKILLS_STATUS_CHOOSE" )
 }
 

@@ -1,7 +1,8 @@
 // Survival: the ability of a player on the Spectre team to take over an AI Spectre of his team. The player moves into the
 // Spectre he looks at, with its model and its health and with fresh weapons, and that Spectre is removed.
-// Titanfall Online had no cooldown for it ( the check of its TRANSFER_COOL_TIME was commented out ): the time between two
-// uses is the fire_rate of the weapon.
+// The cooldown is Titanfall Online's TRANSFER_COOL_TIME, 10 seconds, whose check was commented out there. It is the
+// weapon's fire_rate ( 1 / 10 ), so the HUD shows it recharging. As in Titanfall Online it only counts after a transfer:
+// a use that finds no Spectre gives the ability back at once.
 
 const TRANSFER_RANGE = 3000			// how far away the Spectre can be
 const TRANSFER_VIEW_ANGLE = 20		// how many degrees off the crosshair the Spectre can be
@@ -17,16 +18,31 @@ function OnWeaponPrimaryAttack( attackParams )
 
 	local player = self.GetWeaponOwner()
 	if ( !IsAlive( player ) || !player.IsPlayer() || player.IsTitan() )
-		return 1
+		return TransferFailed()
 
 	local target = GetTransferTarget( player )
 	if ( target == null )
-		return 1
+		return TransferFailed()
 
 	print_digm( "target = " + target.GetName() + " EntIndex = " + target.GetEntIndex() )
 	CopyTargetDatas( player, target )
 
 	return 1
+}
+
+// A use without a transfer does not start the cooldown. The weapon sets its next attack time after this attack returns,
+// so that is undone a frame later.
+function TransferFailed()
+{
+	thread ClearTransferCooldown( self )
+	return 1
+}
+
+function ClearTransferCooldown( weapon )
+{
+	weapon.EndSignal( "OnDestroy" )
+	wait 0
+	weapon.SetNextAttackAllowedTime( Time() )
 }
 
 // Titanfall Online's player.GetTransferTarget_Native(): the living AI Spectre of the player's team closest to his
@@ -82,7 +98,8 @@ function CopyTargetDatas( player, target )
 	player.SetAngles( TargetAngle )
 	player.SetVelocity( Vector( 0, 0, 0 ) )
 
-	GiveSpectreWeapons( player )
+	// the abilities stay: given again, they would come back without their cooldowns
+	GiveSpectreMainWeapons( player )
 
 	local PlayerModel = player.GetModelName()
 	player.SetModel( target.GetModelName() )

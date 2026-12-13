@@ -167,6 +167,46 @@ Resource/UI/delta_hud.res
 		pin_to_sibling_corner		6
 	}
 
+	// Survival: under the announcement that the local player is a Spectre (its subtext ends about 54 above the centre),
+	// what his two abilities do, each after the key it is on. Their own labels: the announcement's second subtext wraps,
+	// which the key icons do not work with.
+	SurvivalSpectreHelp_0
+	{
+		ControlName				Label
+		xpos					0
+		ypos					-46
+		zpos					3500
+		wide					600
+		tall					16
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+	SurvivalSpectreHelp_1
+	{
+		ControlName				Label
+		xpos					0
+		ypos					-28
+		zpos					3500
+		wide					600
+		tall					16
+		visible					0
+		font					HudFontMedSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"255 255 255 255"
+
+		pin_to_sibling				SafeArea
+		pin_corner_to_sibling		8
+		pin_to_sibling_corner		8
+	}
+
 	// Survival (cl_gamemode_survival_item.nut): world icon and distance of a spawn point's loot, one pair per item that can be marked at once
 	SurvivalItemIcon_0
 	{

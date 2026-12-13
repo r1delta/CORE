@@ -1,5 +1,6 @@
 // Survival: the ordnance slot ability of a player on the Spectre team. The player takes the place of an AI Spectre of his team
-// that he looks at, see weapons/mp_ability_transfer.nut. From Titanfall Online.
+// that he looks at, see weapons/mp_ability_transfer.nut. From Titanfall Online, where it had "fire_rate" "100" because the
+// script's TRANSFER_COOL_TIME (10 seconds) check was commented out: the fire rate now is that cooldown, 1 / 10.
 WeaponData
 {
 	// General
@@ -19,7 +20,7 @@ WeaponData
 	"ammo_default_total"							"200"
 
 	// Behavior
-	"fire_rate"   									"100"
+	"fire_rate"   									"0.1"
 	"fire_duration"									"0.1"
 	"breaks_cloak"									"0"
 

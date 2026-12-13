@@ -20,6 +20,9 @@ const TEAM_MEMBER_TITAN_READY = 2		// he can call it
 const TEAM_MEMBER_TITAN_OUT = 3			// it is out while he is on foot
 const TEAM_MEMBER_TITAN_IN = 4			// he is in it
 
+const SURVIVAL_SPECTRE_ANNOUNCEMENT_DURATION = 8.0	// long enough to read what the two abilities do
+const SURVIVAL_SPECTRE_HELP_FADE = 0.15				// as the announcement's own text fades in and out
+
 const TEAM_MEMBER_ICON_PILOT = "../ui/icon_status_pilot_friendly"
 const TEAM_MEMBER_ICON_TITAN = "../ui/icon_status_titan_friendly"
 
@@ -32,6 +35,7 @@ function main()
 	Globalize( ServerCallback_LifePointChanged )
 	Globalize( ServerCallback_FriendlyPlayerRespawned )
 	Globalize( ServerCallback_SurvivalTeamWipeout )
+	Globalize( ServerCallback_SurvivalBecameSpectre )
 	Globalize( UpdateSurvivalHud )
 
 	file.Counts <- null				// the chips at the top right
@@ -42,6 +46,8 @@ function main()
 
 	file.RespawnTimerText <- null
 	file.RespawnTime <- null		// what it counts down to, 0 while it is hidden
+
+	file.SpectreHelp <- []			// under the Spectre announcement, a line per ability (ShowSpectreHelp)
 
 	file.MyLifePoint <- 0
 	file.TeamPoint <- null	// team XP, XP for the next level and team level from the server, null until it sent them
@@ -65,6 +71,14 @@ function Initialize( player )
 	file.Counts = counts
 
 	file.RespawnTimerText = HudElement( "SurvivalRespawnTimer" )
+
+	foreach ( index, text in [ "#SURVIVAL_SPECTRE_TRANSFER_HINT", "#SURVIVAL_SPECTRE_TELEPORT_HINT" ] )
+	{
+		local label = HudElement( "SurvivalSpectreHelp_" + index )
+		label.EnableKeyBindingIcons()
+		label.SetText( text )
+		file.SpectreHelp.append( label )
+	}
 
 	thread SurvivalHudThink()
 }
@@ -137,6 +151,45 @@ function ServerCallback_SurvivalTeamWipeout( TeamCount )
 	announcement.SetHideOnDeath( false )
 
 	AnnouncementFromClass( GetLocalViewPlayer(), announcement )
+}
+
+// The local player's team was wiped out and he is a Spectre now: what that is, and under it what his two abilities do
+// with the keys they are on (Transfer in the ordnance slot, Teleport in the tactical slot), shown with the announcement
+function ServerCallback_SurvivalBecameSpectre()
+{
+	local announcement = CAnnouncement( "#ANNIHILATE_TEAM" )
+	announcement.SetSubText( "#PLAY_SPECTRE_TEAM" )
+	announcement.SetDuration( SURVIVAL_SPECTRE_ANNOUNCEMENT_DURATION )
+	announcement.SetHideOnDeath( false )
+	announcement.SetOptionalFunc( { scope = this, func = ShowSpectreHelp } )
+
+	AnnouncementFromClass( GetLocalViewPlayer(), announcement )
+}
+
+// Called by the announcement once it is on screen
+function ShowSpectreHelp( announcement, vgui )
+{
+	thread SpectreHelpThink( announcement.GetDuration() )
+}
+
+function SpectreHelpThink( duration )
+{
+	foreach ( label in file.SpectreHelp )
+	{
+		label.Show()
+		label.SetColor( 255, 255, 255, 0 )
+		label.FadeOverTime( 255, SURVIVAL_SPECTRE_HELP_FADE, INTERPOLATOR_ACCEL )
+	}
+
+	wait duration - SURVIVAL_SPECTRE_HELP_FADE
+
+	foreach ( label in file.SpectreHelp )
+		label.FadeOverTime( 0, SURVIVAL_SPECTRE_HELP_FADE, INTERPOLATOR_ACCEL )
+
+	wait SURVIVAL_SPECTRE_HELP_FADE
+
+	foreach ( label in file.SpectreHelp )
+		label.Hide()
 }
 
 function UpdateSurvivalHud()

@@ -135,7 +135,7 @@ function main()
 
 	// used by the scripts of the Spectre players' abilities (weapons/mp_ability_transfer, weapons/mp_ability_teleport)
 	Globalize( SetMoveSpeedScaleAdd )
-	Globalize( GiveSpectreWeapons )
+	Globalize( GiveSpectreMainWeapons )
 
 	// mp/spawn.nut FindStartSpawnPoint, on a map that lists its points of interest
 	Globalize( Survival_FindStartSpawnPoint )
@@ -533,14 +533,24 @@ function GiveSpectreWeapons( player )
 {
 	TakeAllWeapons( player )
 
+	player.GiveOffhandWeapon( "mp_ability_transfer", 0 )
+	player.GiveOffhandWeapon( "mp_ability_teleport", 1 )
+
+	GiveSpectreMainWeapons( player )
+}
+
+// A Spectre player's guns, full: at the spawn, and again when Transfer takes him into another Spectre. The old ones go at
+// once (TakeWeapon would only remove them after the new ones failed to be given).
+function GiveSpectreMainWeapons( player )
+{
+	foreach ( weapon in player.GetMainWeapons() )
+		player.TakeWeapon_NoDelete( weapon.GetClassname() ).Destroy()
+
 	local launcher = player.GiveWeapon( "mp_weapon_rocket_launcher" )
 	local weapon = player.GiveWeapon( "mp_weapon_car" )
 
 	launcher.SetWeaponPrimaryAmmoCount( 5 )
 	weapon.SetWeaponPrimaryAmmoCount( 120 )
-
-	player.GiveOffhandWeapon( "mp_ability_transfer", 0 )
-	player.GiveOffhandWeapon( "mp_ability_teleport", 1 )
 
 	player.SetActiveWeapon( "mp_weapon_car" )
 }
@@ -755,7 +765,7 @@ function TrySurvivalModeAnnouncement( player )
 	if ( player.GetTeam() == TEAM_SPECTRE && LastTeam != TEAM_SPECTRE )
 	{
 		// first spawn on the Spectre team, after the whole team died
-		Remote.CallFunction_NonReplay( player, "ServerCallback_Announcement", GetStringID( "#ANNIHILATE_TEAM" ), GetStringID( "#PLAY_SPECTRE_TEAM" ) )
+		Remote.CallFunction_NonReplay( player, "ServerCallback_SurvivalBecameSpectre" )
 	}
 	else if ( !player.s.hasDoneTryGameModeAnnouncement )
 	{
