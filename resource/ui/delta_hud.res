@@ -8,13 +8,13 @@ Resource/UI/delta_hud.res
 	SurvivalAlivePilotLabel
 	{
 		ControlName				Label
-		xpos					-18
+		xpos					-25
 		ypos					-14
 		zpos					1000
-		wide					20
-		tall					16
+		wide					24
+		tall					23
 		visible					0
-		font					HudFontMedSmall
+		font					HudFontMed
 		labelText				""
 		textAlignment			east
 		fgcolor_override		"255 255 255 255"
@@ -27,10 +27,10 @@ Resource/UI/delta_hud.res
 	SurvivalAlivePilotBG
 	{
 		ControlName				ImagePanel
-		xpos					18
+		xpos					25
 		zpos					999
-		wide					40
-		tall					16
+		wide					52
+		tall					23
 		visible					0
 		image					HUD/white
 		scaleImage				1
@@ -47,8 +47,8 @@ Resource/UI/delta_hud.res
 		xpos					-3
 		ypos					-1
 		zpos					1000
-		wide					14
-		tall					14
+		wide					21
+		tall					21
 		visible					0
 		image					../ui/menu/scoreboard/sb_icon_pilot_kills
 		scaleImage				1
@@ -64,8 +64,8 @@ Resource/UI/delta_hud.res
 		ControlName				ImagePanel
 		xpos					4
 		zpos					999
-		wide					86
-		tall					16
+		wide					110
+		tall					23
 		visible					0
 		image					HUD/white
 		scaleImage				1
@@ -80,10 +80,10 @@ Resource/UI/delta_hud.res
 	{
 		ControlName				Label
 		zpos					1000
-		wide					86
-		tall					16
+		wide					110
+		tall					23
 		visible					0
-		font					HudFontMedSmall
+		font					HudFontMed
 		labelText				""
 		textAlignment			center
 		allCaps					1
@@ -99,8 +99,8 @@ Resource/UI/delta_hud.res
 		ControlName				ImagePanel
 		xpos					4
 		zpos					999
-		wide					40
-		tall					16
+		wide					52
+		tall					23
 		visible					0
 		image					HUD/white
 		scaleImage				1
@@ -117,8 +117,8 @@ Resource/UI/delta_hud.res
 		xpos					-3
 		ypos					-1
 		zpos					1000
-		wide					14
-		tall					14
+		wide					21
+		tall					21
 		visible					0
 		image					../ui/menu/scoreboard/sb_icon_deaths
 		scaleImage				1
@@ -134,10 +134,10 @@ Resource/UI/delta_hud.res
 		ControlName				Label
 		xpos					3
 		zpos					1000
-		wide					20
-		tall					14
+		wide					24
+		tall					21
 		visible					0
-		font					HudFontMedSmall
+		font					HudFontMed
 		labelText				""
 		textAlignment			west
 		fgcolor_override		"255 255 255 255"

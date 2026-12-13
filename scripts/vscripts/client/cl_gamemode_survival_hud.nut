@@ -2,9 +2,9 @@
 //   - The score panel at the bottom left (MainHud_InitScoreBars in cl_main_hud.nut) has the team XP and the own health and
 //     lives for rows instead of two teams' names and scores, and its bars are the way to the next team level and the health
 //     (UpdateScorePanel).
-//   - Above the score panel, the teammates, one row each: the name, and the health or the time until that player
-//     respawns. They are part of the cockpit's HUD, which is warped (scripts/screens/survival_hud.res): every cockpit has
-//     its own elements, with what they show (SurvivalHud_CockpitCreated).
+//   - Above the score panel, the teammates, one row each: the name, the health or the time until that player
+//     respawns, and his Titan. They are part of the cockpit's HUD, which is warped (scripts/screens/survival_hud.res):
+//     every cockpit has its own elements, with what they show (SurvivalHud_CockpitCreated).
 //   - At the top right, flat, the players the local player has killed, the teams left and the survivors left; at the
 //     bottom, the time until the local player respawns (resource/ui/delta_hud.res).
 // Everything shown is worked out from the current state in UpdateSurvivalHud, which runs on a timer and whenever the server
@@ -12,6 +12,19 @@
 
 const SURVIVAL_HUD_UPDATE_PERIOD = 0.1
 const SURVIVAL_HUD_TEAM_MEMBER_ROWS = 2		// SurvivalTeamMember..._<n>: the teammates of a team of three
+
+// A living teammate's Titan (GetTeamMemberTitan)
+const TEAM_MEMBER_TITAN_NONE = 0
+const TEAM_MEMBER_TITAN_BUILDING = 1
+const TEAM_MEMBER_TITAN_READY = 2		// he can call it
+const TEAM_MEMBER_TITAN_OUT = 3			// it is out while he is on foot
+const TEAM_MEMBER_TITAN_IN = 4			// he is in it
+
+const TEAM_MEMBER_ICON_PILOT = "../ui/icon_status_pilot_friendly"
+const TEAM_MEMBER_ICON_TITAN = "../ui/icon_status_titan_friendly"
+
+PrecacheHUDMaterial( TEAM_MEMBER_ICON_PILOT )
+PrecacheHUDMaterial( TEAM_MEMBER_ICON_TITAN )
 
 function main()
 {
@@ -73,6 +86,8 @@ function SurvivalHud_CockpitCreated( cockpit, player )
 		row.deadIcon <- group.CreateElement( "SurvivalTeamMemberDeadIcon_" + i, panel )
 		row.name <- group.CreateElement( "SurvivalTeamMemberLabel_" + i, panel )
 		row.info <- group.CreateElement( "SurvivalTeamMemberInfo_" + i, panel )
+		row.titanIcon <- group.CreateElement( "SurvivalTeamMemberTitanIcon_" + i, panel )
+		row.titanTime <- group.CreateElement( "SurvivalTeamMemberTitanTime_" + i, panel )
 		hud.rows.append( row )
 	}
 
@@ -316,8 +331,26 @@ function SetupMyTeamMembers( player, isSurvivor )
 	}
 }
 
+// A living teammate's Titan. The server tells of the build (survivalTitanTime, mp/_gamemode_survival.nut).
+function GetTeamMemberTitan( player )
+{
+	if ( player.IsTitan() )
+		return TEAM_MEMBER_TITAN_IN
+
+	if ( IsAlive( player.GetPetTitan() ) )
+		return TEAM_MEMBER_TITAN_OUT
+
+	local titanTime = player.nv.survivalTitanTime
+	if ( titanTime < 0 )
+		return TEAM_MEMBER_TITAN_NONE
+
+	return titanTime <= Time() ? TEAM_MEMBER_TITAN_READY : TEAM_MEMBER_TITAN_BUILDING
+}
+
 // A teammate's row: his name, and under it his health while he is alive, the time until he respawns while he waits for
-// that, in red, and that he is dead otherwise
+// that, in red, and that he is dead otherwise. The icon before it is a Pilot, a Titan while he is in his, or both while
+// his Titan is out without him. At the end of the row is the Titan he can call, bright, or the Titan that is being
+// built, faint, with the time until it is ready under it.
 function ShowMyTeamPlayerInfo( hud )
 {
 	foreach ( index, row in hud.rows )
@@ -344,7 +377,10 @@ function ShowMyTeamPlayerInfo( hud )
 				respawnTime = 0
 		}
 
-		if ( !HudStateChanged( hud, stateName, name + "/" + ( teamPlayer.alive ? 1 : 0 ) + "/" + health + "/" + maxHealth + "/" + respawnTime ) )
+		local titan = teamPlayer.alive ? GetTeamMemberTitan( teamPlayer.player ) : TEAM_MEMBER_TITAN_NONE
+		local titanTime = titan == TEAM_MEMBER_TITAN_BUILDING ? teamPlayer.player.nv.survivalTitanTime : 0
+
+		if ( !HudStateChanged( hud, stateName, name + "/" + ( teamPlayer.alive ? 1 : 0 ) + "/" + health + "/" + maxHealth + "/" + respawnTime + "/" + titan + "/" + titanTime ) )
 			continue
 
 		local info = row.info
@@ -369,11 +405,39 @@ function ShowMyTeamPlayerInfo( hud )
 			info.SetColor( 255, 0, 0, 255 )
 		}
 
+		switch ( titan )
+		{
+			case TEAM_MEMBER_TITAN_IN:
+				row.icon.SetImage( TEAM_MEMBER_ICON_TITAN )
+				break
+			case TEAM_MEMBER_TITAN_OUT:
+				row.icon.SetImage( SCOREBOARD_MATERIAL_STATUS_ALIVE_WITH_PET )
+				break
+			default:
+				row.icon.SetImage( TEAM_MEMBER_ICON_PILOT )
+		}
+		// the scoreboard's picture is white, the other two have the friendly blue
+		if ( titan == TEAM_MEMBER_TITAN_OUT )
+			row.icon.SetColor( 110, 185, 240, 255 )
+		else
+			row.icon.SetColor( 255, 255, 255, 255 )
+
+		if ( titan == TEAM_MEMBER_TITAN_BUILDING )
+		{
+			row.titanTime.SetAutoText( "", HATT_COUNTDOWN_TIME, titanTime )
+			if ( !row.titanTime.IsAutoText() )
+				row.titanTime.EnableAutoText()
+		}
 		row.group.Show()
+		row.titanIcon.SetAlpha( titan == TEAM_MEMBER_TITAN_READY ? 255 : 70 )
 		if ( teamPlayer.alive )
 			row.deadIcon.Hide()
 		else
 			row.icon.Hide()
+		if ( titan != TEAM_MEMBER_TITAN_READY && titan != TEAM_MEMBER_TITAN_BUILDING )
+			row.titanIcon.Hide()
+		if ( titan != TEAM_MEMBER_TITAN_BUILDING )
+			row.titanTime.Hide()
 	}
 }
 

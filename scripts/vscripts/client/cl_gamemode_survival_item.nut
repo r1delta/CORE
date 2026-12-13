@@ -3,20 +3,24 @@
 // the crosshair what use would do with it, and asks the server for it when he presses use (the SurvivalLootPickup
 // client command; mp/_gamemode_survival_item.nut has why the engine's own use is not what takes it).
 // The loot of a spawn point is marked from any distance, with the distance under its picture: a ring while it cannot be
-// taken yet, then the weapon's shape, or a heart for a life. There are BEACON_ICON_MAX such marks: with more loot out
-// (Kings Canyon has a group of spawn points per point of interest) they go to the nearest. A sight or a mod, which is
-// small on the ground, has its picture over it from nearby.
+// taken yet, then a gun in a ring as on the minimap, which is the weapon's own shape from BEACON_ICON_OWN_RANGE, or a
+// heart for a life. There are BEACON_ICON_MAX such marks: with more loot out (Kings Canyon has a group of spawn points
+// per point of interest) they go to the nearest. A sight or a mod, which is small on the ground, has its picture over
+// it from nearby. A weapon on the ground has an outline around it (ShowLootOutline).
 
 const BEACON_ICON_MAX = 12		// one SurvivalItemIcon_N and SurvivalItemDistance_N for each in resource/ui/delta_hud.res
+const BEACON_ICON_OWN_RANGE = 1200	// a weapon's own shape is too small to make out from farther away
 const NEAR_ICON_MAX = 8			// one SurvivalLootIcon_N for each
 const NEAR_ICON_RANGE = 600
 const ITEM_ICON_UPDATE_PERIOD = 0.5
+
+const LOOT_OUTLINE_FADE_DISTANCE = 3000	// a weapon's outline is thinner than a pixel from farther away
 
 const LOOT_AIM_RADIUS = 22		// the player looks at an item if his line of sight passes this close to its middle
 const LOOT_PROMPT_LINE_MAX = 2	// one SurvivalLootPromptLine_N for each
 
 const SURVIVAL_ITEM_ICON_CLOSED = "HUD/progress_ring"
-const SURVIVAL_ITEM_ICON_WEAPON = "HUD/survival_loot_weapon"	// a weapon without a picture of its own
+const SURVIVAL_ITEM_ICON_WEAPON = "HUD/survival_loot_weapon"	// any weapon from afar, and one without a picture of its own
 const SURVIVAL_ITEM_ICON_LIFE = "HUD/survival_loot_life"
 
 PrecacheHUDMaterial( SURVIVAL_ITEM_ICON_CLOSED )
@@ -120,10 +124,53 @@ function LootCreated( ent, isRecreate )
 
 	ent.s.loot <- loot
 	ent.s.beaconIcon <- -1
+	ent.s.beaconImage <- null	// what its mark shows
 	ent.s.nearIcon <- -1
+	ent.s.outline <- null
 	level.survivalLoot.append( ent )
 
 	thread UpdateItemIconsAfterPlacement()
+	if ( loot.flags & SURVIVAL_LOOT_FLAG_OUTLINE )
+		thread ShowLootOutline( ent )
+}
+
+// A weapon's outline: its outline model around it, with the sight and the muzzle the weapon shows, from when the weapon
+// can be seen
+function ShowLootOutline( ent )
+{
+	ent.EndSignal( "OnDestroy" )
+
+	// in the create callback the item is still at the world's origin
+	WaitEndFrame()
+	local delay = ent.s.loot.openTime - Time()
+	if ( delay > 0 )
+		wait delay
+
+	if ( level.HideAllItemIcon )
+		return
+
+	local weaponRef = ent.s.loot.ref
+	local outline = CreateClientSidePropDynamic( ent.GetOrigin(), ent.GetAngles(), SurvivalLoot_GetOutlineModel( weaponRef ) )
+	outline.SetFadeDistance( LOOT_OUTLINE_FADE_DISTANCE )
+	for ( local i = 1; ; i++ )
+	{
+		local bodygroup = GetWeaponInfoFileKeyField_Global( weaponRef, "bodygroup" + i + "_name" )
+		if ( bodygroup == null )
+			break
+
+		local index = ent.FindBodyGroup( bodygroup )
+		if ( index >= 0 )
+			outline.SetBodygroup( index, ent.GetBodyGroupState( index ) )
+	}
+
+	ent.s.outline = outline
+}
+
+function HideLootOutline( ent )
+{
+	if ( IsValid( ent.s.outline ) )
+		ent.s.outline.Destroy()
+	ent.s.outline = null
 }
 
 function LootDestroyed( ent )
@@ -132,6 +179,7 @@ function LootDestroyed( ent )
 		return
 
 	ArrayRemove( level.survivalLoot, ent )
+	HideLootOutline( ent )
 
 	if ( ent.s.beaconIcon != -1 )
 	{
@@ -192,6 +240,28 @@ function UpdateItemIcons()
 
 	AssignItemIcons( level.beaconIcons, beacons, "beaconIcon", ShowBeaconIcon, HideBeaconIcon )
 	AssignItemIcons( level.nearIcons, near, "nearIcon", ShowNearIcon, HideNearIcon )
+
+	foreach ( ent in beacons )
+		UpdateBeaconImage( ent, origin )
+}
+
+// A mark's picture, set when it changes
+function UpdateBeaconImage( ent, viewOrigin )
+{
+	local loot = ent.s.loot
+	local image
+	if ( Time() < loot.openTime )
+		image = SURVIVAL_ITEM_ICON_CLOSED
+	else if ( loot.kind == SURVIVAL_LOOT_WEAPON && Distance( ent.GetOrigin(), viewOrigin ) > BEACON_ICON_OWN_RANGE )
+		image = SURVIVAL_ITEM_ICON_WEAPON
+	else
+		image = GetLootIcon( loot )
+
+	if ( image == ent.s.beaconImage )
+		return
+	ent.s.beaconImage = image
+
+	HudElement( "SurvivalItemIcon_" + ent.s.beaconIcon ).SetImage( image )
 }
 
 // Frees the icons of the items that are not wanted any more, and gives the free ones to the wanted items without one
@@ -233,13 +303,13 @@ function AssignItemIcons( icons, wanted, key, showFunc, hideFunc )
 	}
 }
 
+// The mark's picture is UpdateBeaconImage's to set
 function ShowBeaconIcon( ent, index )
 {
 	local offset = Vector( 0, 0, 18 )
-	local isOpen = Time() >= ent.s.loot.openTime
+	ent.s.beaconImage = null
 
 	local worldIcon = HudElement( "SurvivalItemIcon_" + index )
-	worldIcon.SetImage( isOpen ? GetLootIcon( ent.s.loot ) : SURVIVAL_ITEM_ICON_CLOSED )
 	worldIcon.SetEntity( ent, offset, 0.5, 1.0 )
 	worldIcon.SetClampToScreen( CLAMP_RECT )
 	worldIcon.SetADSFade( deg_cos( 5 ), deg_cos( 2 ), 0, 1 )
@@ -253,23 +323,6 @@ function ShowBeaconIcon( ent, index )
 	if ( !statusText.IsAutoText() )
 		statusText.EnableAutoText()
 	statusText.Show()
-
-	if ( !isOpen )
-		thread OpenBeaconIcon( ent, index )
-}
-
-// The item can be taken SURVIVAL_ITEM_ENABLE_DELAY seconds after the server made it
-function OpenBeaconIcon( ent, index )
-{
-	ent.EndSignal( "OnDestroy" )
-
-	wait ent.s.loot.openTime - Time()
-
-	// the mark was taken away, and may be another item's by now
-	if ( ent.s.beaconIcon != index )
-		return
-
-	HudElement( "SurvivalItemIcon_" + index ).SetImage( GetLootIcon( ent.s.loot ) )
 }
 
 function HideBeaconIcon( index )
@@ -295,6 +348,12 @@ function HideNearIcon( index )
 
 function DestroyAllItemIcon()
 {
+	foreach ( ent in level.survivalLoot )
+	{
+		if ( IsValid( ent ) )
+			HideLootOutline( ent )
+	}
+
 	foreach ( index, ent in level.beaconIcons )
 	{
 		if ( ent == null )

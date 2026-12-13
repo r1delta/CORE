@@ -4,7 +4,8 @@
 //     (GeneratorHealthBar in base_hud.res) and as wide as the minimap's frame (the 118 units that show of MinimapFG's
 //     166). It is Defuse's: a stopwatch on a dark strip that fades, what the countdown is to, and the time.
 //   - Above the score panel, the teammates: a row each (two for a team of three, the first one the lower) on a strip that
-//     fades, with the teammate's state as an icon, his name, and under it his health or the time until he respawns.
+//     fades, with the teammate's state as an icon, his name, and under it his health or the time until he respawns. At
+//     the end of the row, the Titan he can call or is building, with the time until it is ready under it.
 // An offset of a pinned element goes away from the corner of the sibling it is pinned to.
 survival_hud.res
 {
@@ -174,6 +175,42 @@ survival_hud.res
 		pin_to_sibling_corner		2
 	}
 
+	SurvivalTeamMemberTitanIcon_0
+	{
+		ControlName				ImagePanel
+		xpos					-14
+		ypos					-3
+		zpos					1000
+		wide					17
+		tall					17
+		visible					0
+		image					../ui/icon_status_titan_friendly
+		scaleImage				1
+		drawColor				"255 255 255 255"
+
+		pin_to_sibling				SurvivalTeamMemberBG_0
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		1
+	}
+
+	SurvivalTeamMemberTitanTime_0
+	{
+		ControlName				Label
+		ypos					-2
+		zpos					1000
+		wide					33
+		tall					10
+		visible					0
+		font					HudFontSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"152 189 215 255"
+
+		pin_to_sibling				SurvivalTeamMemberTitanIcon_0
+		pin_corner_to_sibling		4
+		pin_to_sibling_corner		6
+	}
+
 	SurvivalTeamMemberBG_1
 	{
 		ControlName				ImagePanel
@@ -261,5 +298,41 @@ survival_hud.res
 		pin_to_sibling				SurvivalTeamMemberLabel_1
 		pin_corner_to_sibling		0
 		pin_to_sibling_corner		2
+	}
+
+	SurvivalTeamMemberTitanIcon_1
+	{
+		ControlName				ImagePanel
+		xpos					-14
+		ypos					-3
+		zpos					1000
+		wide					17
+		tall					17
+		visible					0
+		image					../ui/icon_status_titan_friendly
+		scaleImage				1
+		drawColor				"255 255 255 255"
+
+		pin_to_sibling				SurvivalTeamMemberBG_1
+		pin_corner_to_sibling		1
+		pin_to_sibling_corner		1
+	}
+
+	SurvivalTeamMemberTitanTime_1
+	{
+		ControlName				Label
+		ypos					-2
+		zpos					1000
+		wide					33
+		tall					10
+		visible					0
+		font					HudFontSmall
+		labelText				""
+		textAlignment			center
+		fgcolor_override		"152 189 215 255"
+
+		pin_to_sibling				SurvivalTeamMemberTitanIcon_1
+		pin_corner_to_sibling		4
+		pin_to_sibling_corner		6
 	}
 }

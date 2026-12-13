@@ -64,6 +64,24 @@ level.lootAttachmentModels <- {
 	silencer = "models/survival/loot_silencer.mdl"
 }
 
+// The weapons with an outline model (SurvivalLoot_GetOutlineModel): the ones that can lie on the ground, which are the
+// loot of the spawn points (InitItemList) and the Hammond
+level.lootOutlineWeapons <- [
+	SURVIVAL_SPAWN_PISTOL,
+	"mp_weapon_rspn101",
+	"mp_weapon_r97",
+	"mp_weapon_shotgun",
+	"mp_weapon_dmr",
+	"mp_weapon_g2",
+	"mp_weapon_lmg",
+	"mp_weapon_car",
+	"mp_weapon_hemlok",
+	"mp_weapon_sr_valkyrie",
+	"mp_weapon_mgl",
+	"mp_weapon_smr",
+	"mp_weapon_defender"
+]
+
 // The sights a weapon has without one being put on it: no loot
 level.lootDefaultSights <- { iron_sights = true, scope_6x = true }
 
@@ -80,6 +98,8 @@ function SurvivalItem_Precache()
 		PrecacheModel( model )
 	PrecacheModel( SURVIVAL_LOOT_MODEL_CASE )
 	PrecacheModel( SURVIVAL_LOOT_MODEL_LIFE )
+	foreach ( weaponRef in level.lootOutlineWeapons )
+		PrecacheModel( SurvivalLoot_GetOutlineModel( weaponRef ) )
 
 	Minimap_PrecacheMaterial( SURVIVAL_LOOT_MINIMAP_WEAPON )
 	Minimap_PrecacheMaterial( SURVIVAL_LOOT_MINIMAP_LIFE )
@@ -144,6 +164,8 @@ function CreateLootItem( origin, yaw, loot, flags, lifetime = null )
 			model = GetWeaponInfoFileKeyField_Global( loot.ref, "playermodel" )
 			angles = Vector( 0, yaw, 90 )	// on its side
 			lift = SURVIVAL_LOOT_WEAPON_LIFT
+			if ( ArrayContains( level.lootOutlineWeapons, loot.ref ) )
+				flags = flags | SURVIVAL_LOOT_FLAG_OUTLINE
 			break
 
 		case SURVIVAL_LOOT_ATTACHMENT:

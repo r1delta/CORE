@@ -17,10 +17,18 @@ const SURVIVAL_LOOT_LIFE = "l"
 
 const SURVIVAL_LOOT_FLAG_BEACON = 1		// the loot of a spawn point: on the minimap, and marked from afar on the HUD
 const SURVIVAL_LOOT_FLAG_DELAYED = 2	// cannot be seen or taken for SURVIVAL_ITEM_ENABLE_DELAY seconds after it is made (the server's business)
+const SURVIVAL_LOOT_FLAG_OUTLINE = 4	// a weapon with an outline model (SurvivalLoot_GetOutlineModel), which the client puts around it
 
 const SURVIVAL_LOOT_USE_RANGE = 120		// from the player's eyes to the item
 
 const SURVIVAL_SPAWN_PISTOL = "mp_weapon_semipistol"	// the Hammond P2011 every survivor spawns with (CustomPilotPreset)
+
+// The outline of a weapon on the ground: a hull around the weapon, with the bodygroups of the weapon's own model
+// (tools/port-work/survival/loot_models.py makes one for each weapon of level.lootOutlineWeapons)
+function SurvivalLoot_GetOutlineModel( weaponRef )
+{
+	return "models/survival/outline/" + weaponRef + ".mdl"
+}
 
 function SurvivalLoot_EncodeName( kind, ref, mods, flags, openTime )
 {

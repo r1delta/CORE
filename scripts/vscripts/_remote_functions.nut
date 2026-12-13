@@ -259,6 +259,10 @@ if ( IsMultiplayer() )
 		RegisterServerVar( "survivalRingRoundX", 0.0 )			// the circle the ring closes to in this round
 		RegisterServerVar( "survivalRingRoundY", 0.0 )
 		RegisterServerVar( "survivalRingRoundRadius", 0.0 )		// 0 without one
+
+		// A player's Titan, for the HUD of his teammates (UpdateTitanTimes in mp/_gamemode_survival.nut): 0 for a Titan
+		// that is ready, the Time() it is ready while it is built, -1 without one
+		RegisterEntityVar_AllSynced( "player", "survivalTitanTime", -1.0 )
 	}
 
 	if ( GAMETYPE == BIG_BROTHER )

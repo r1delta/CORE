@@ -28,7 +28,10 @@ const SURVIVAL_PILOT_HP_MAX = 400
 const SURVIVAL_SPECTRE_HP_MAX = 150
 const SURVIVAL_SPECTRE_UPGRADE_TIME = 360
 const SURVIVAL_AI_RESPAWN_DELAY = 30
-const SURVIVAL_AI_COUNT = 32
+const SURVIVAL_AI_COUNT = 32						// the AI Spectres of a match, at the least
+const SURVIVAL_AI_PER_TEAM = 4						// with more survivor teams in the match than that is for: a drop pod of Spectres for each
+const SURVIVAL_AI_COUNT_MAX = 120					// and no more than a server has been tried with (thirty teams' worth, on Kings Canyon)
+const SURVIVAL_AI_SQUAD_MEMBERS = 11				// the Spectres are in squads of about this many, as the 32 are in the mode's three
 
 const SURVIVAL_POINT_SPECTRE = 1
 const SURVIVAL_POINT_PLAYER = 5
@@ -149,14 +152,14 @@ function StartSurvival()
 {
 	SetupTeamDeathmatchNPCs()
 
-	level.max_npc_per_side = SURVIVAL_AI_COUNT
-	SetGameModeAICount( SURVIVAL_AI_COUNT, TEAM_SPECTRE )
-	SetLevelAICount( SURVIVAL_AI_COUNT, TEAM_SPECTRE )
+	level.max_npc_per_side = SURVIVAL_AI_COUNT_MAX	// SetGameModeAICount() and SetLevelAICount() take no more than this
+	thread UpdateAICount()
 
 	UpdateItemSpawn()
 
 	thread UpgradeSpectre()
 	thread UpdateTeleportTarget()
+	thread UpdateTitanTimes()
 
 	Weapon_SetDespawnTime( SURVIVAL_WEAPON_DISAPPEAR_TIME )
 
@@ -176,15 +179,9 @@ function Survival_SetupRing()
 	if ( !level.pointsOfInterest || level.survivalRingStartPOIs != null )
 		return
 
-	local teams = {}
-	foreach ( player in GetPlayerArray() )
-	{
-		if ( IsSurvivalTeam( player.GetTeam() ) )
-			teams[ player.GetTeam() ] <- true
-	}
 	local knownPlayers = GetConnectingAndConnectedPlayerArray().len() + GetPendingClientsCount()
 	local knownTeams = ( knownPlayers + level.survivalTeamSize - 1 ) / level.survivalTeamSize
-	SurvivalRing_Setup( level.pointsOfInterest, max( teams.len(), knownTeams ) )
+	SurvivalRing_Setup( level.pointsOfInterest, max( Survival_GetTeamCount(), knownTeams ) )
 }
 
 function Survival_StartRing()
@@ -199,6 +196,41 @@ function Survival_StartRing()
 function IsSurvivalTeam( team )
 {
 	return team >= TEAM_SURVIVAL0 && team < TEAM_COUNT
+}
+
+// The survivor teams in the match. A team counts while it has a player on it, as the HUD counts it: an eliminated
+// survivor is moved to the Spectre team.
+function Survival_GetTeamCount()
+{
+	local teams = {}
+	foreach ( player in GetPlayerArray() )
+	{
+		if ( IsSurvivalTeam( player.GetTeam() ) )
+			teams[ player.GetTeam() ] <- true
+	}
+
+	return teams.len()
+}
+
+// The AI Spectres of the Spectre team are as many as the survivor teams in the match call for: SURVIVAL_AI_PER_TEAM for
+// each, and no fewer than Titanfall Online's SURVIVAL_AI_COUNT, which is what a match of up to eight teams has. As teams
+// are eliminated the Spectres that fall are not replaced until they are that few again. (The AI Titans:
+// mp/_gamemode_survival_ai_titan.nut.)
+function UpdateAICount()
+{
+	for ( ;; )
+	{
+		local count = max( SURVIVAL_AI_COUNT, min( Survival_GetTeamCount() * SURVIVAL_AI_PER_TEAM, SURVIVAL_AI_COUNT_MAX ) )
+		if ( count != level.gameModeAICount[ TEAM_SPECTRE ] || count != level.levelAICount[ TEAM_SPECTRE ] )
+		{
+			SetGameModeAICount( count, TEAM_SPECTRE )
+			SetLevelAICount( count, TEAM_SPECTRE )
+			level.aiSquadCount = ( count + SURVIVAL_AI_SQUAD_MEMBERS - 1 ) / SURVIVAL_AI_SQUAD_MEMBERS
+			printt( "Survival: " + count + " AI Spectres in " + level.aiSquadCount + " squads for " + Survival_GetTeamCount() + " survivor teams" )
+		}
+
+		wait 5.0
+	}
 }
 
 // Called by FindStartSpawnPoint() for a survivor's Pilot on a map that lists its points of interest (level.pointsOfInterest,
@@ -1988,6 +2020,29 @@ function UpgradeSpectre()
 	print_digm( "Start!!!" )
 	level.SpectreModel = MILITIA_SPECTRE_MODEL
 	level.SpectreAddedHP = 250
+}
+
+// player.nv.survivalTitanTime, which a player's teammates see his Titan by (client/cl_gamemode_survival_hud.nut): a client
+// knows the Titan build of its own player only. The build is set from many places (the Titanfall skill, a respawn, every
+// kill that shortens it), so it is looked up here.
+function UpdateTitanTimes()
+{
+	for ( ;; )
+	{
+		foreach ( player in GetPlayerArray() )
+		{
+			local titanTime = -1.0
+			if ( player.IsTitanReady() )
+				titanTime = 0.0
+			else if ( player.IsTitanBuildStarted() )
+				titanTime = player.GetTitanRespawnTime()
+
+			if ( player.nv.survivalTitanTime != titanTime )
+				player.nv.survivalTitanTime = titanTime
+		}
+
+		wait 0.5
+	}
 }
 
 // level.TeleportTarget, where mp_ability_teleport takes a Spectre player: the living Spectre player closest to a
