@@ -2,6 +2,11 @@ const PERSISTENCE_INIT_VERSION = 23
 
 const RANDOMIZE_BOT_LOADOUT	= 1
 
+const BASE_TITAN_COUNT = 4 //Adds 3 for titans and 1 to make a valid array placement
+::MasterModdedTitans <- []
+::Titans_Enum_Placement <- 3
+::ExpectedCustomScripts <- []
+
 const TESTCONST = 99
 const TEAM_ANY = -1
 const TEAM_INVALID = -1

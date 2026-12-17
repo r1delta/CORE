@@ -55,10 +55,11 @@ function main()
 	else
 	{
 		// add all the embark anims with this suffix
-		AddEmbarkAnims( "titan_atlas", "atlas" )
-		AddEmbarkAnims( "titan_ogre", "ogre" )
-		AddEmbarkAnims( "titan_stryder", "stryder" )
-		AddEmbarkAnims( "titan_destroyer_tier0", "destroyer","ogre" )
+		AddEmbarkAnims( "titan_atlas", "atlas", null )
+		AddEmbarkAnims( "titan_ogre", "ogre", null )
+		//AddEmbarkAnims( "titan_ion", "atlas" )
+		AddEmbarkAnims( "titan_stryder", "stryder", null )
+		AddEmbarkAnims( "titan_destroyer_tier0", "destroyer","titan_ogre" )
 		AddEmbarkAudio( "titan_atlas", "atlas" )
 		AddEmbarkAudio( "titan_ogre", "ogre" )
 		AddEmbarkAudio( "titan_stryder", "stryder" )
@@ -74,13 +75,36 @@ function main()
 		AddClientCommandCallback( "TitanStand", ClientCommand_TitanStand ) //
 		AddClientCommandCallback( "TitanNextMode", ClientCommand_TitanNextMode ) //
 	}
+	
+	local loop_max = MasterModdedTitans.len()
+	for( local E = 0; E < loop_max; E++ )
+	{
+		if( loop_max > 0 )
+		{
+			local t_a = MasterModdedTitans[ E ]
+			switch( t_a.titan_type )
+			{
+				case "special_atlas":
+					AddEmbarkAnims( t_a.setfile, "atlas", t_a.embark_override )
+					AddEmbarkAudio( t_a.setfile, "atlas" )
+				
+				case "special_stryder":
+					AddEmbarkAnims( t_a.setfile, "stryder", t_a.embark_override )
+					AddEmbarkAudio( t_a.setfile, "stryder" )
+				
+				case "special_ogre":
+					AddEmbarkAnims( t_a.setfile, "ogre", t_a.embark_override )
+					AddEmbarkAudio( t_a.setfile, "ogre" )
+			}
+		}
+	}
+
 }
 
 
 
-function AddEmbarkAnims( titan, titanType,basetitanType = "" )
+function AddEmbarkAnims( titan, titanType, embark_override )
 {
-	// anims are string-constructed from these types:
 	local array =
 	[
 		"kneel_front",
@@ -100,13 +124,14 @@ function AddEmbarkAnims( titan, titanType,basetitanType = "" )
 
 
 	// force consistency in animation names
-	foreach ( item in array )
+	foreach ( item in array )//I got rid of basetype for nothing...oh well i guess
 	{
 		//printt( "Adding base " + item + " to " + titan )
 		local thirdPersonAlias = "pt_mount_" + item
 		local firstPersonAlias = "ptpov_mount_" + item
 		local thirdPersonAnim;
 		local firstPersonAnim;
+		/*
 		if( basetitanType != "" )
 		{
 			thirdPersonAnim = "pt_mount_" + basetitanType + "_" + item
@@ -116,9 +141,15 @@ function AddEmbarkAnims( titan, titanType,basetitanType = "" )
 			thirdPersonAnim = "pt_mount_" + titanType + "_" + item
 		 	firstPersonAnim = "ptpov_mount_" + titanType + "_" + item
 		}
+		*/
+		thirdPersonAnim = "pt_mount_" + titanType + "_" + item
+		firstPersonAnim = "ptpov_mount_" + titanType + "_" + item
 		AddAnimAlias( titanType, thirdPersonAlias, thirdPersonAnim )
 		AddAnimAlias( titanType, firstPersonAlias, firstPersonAnim )
 	}
+
+	//Hooked blackmarket function into here
+
 }
 
 function AddEmbarkAudio( titan, titanType, basetitanType = "" )
@@ -461,7 +492,7 @@ function RefreshTitanEmbarkActions()
 
 function DebugEmbarkTimes()
 {
-	local settings = [ "atlas", "ogre", "stryder" ]
+	local settings = [ "atlas", "ogre", "stryder", "special_atlas", "special_ogre", "special_stryder" ]
 
 	local models = [ "models/Humans/imc_pilot/male_cq/imc_pilot_male_cq.mdl", "models/humans/pilot/female_cq/pilot_female_cq.mdl" ]
 	local times = {}
@@ -1343,7 +1374,7 @@ function PlayerDisembarksTitan( player )
 	TitanBecomesPilot( player, titan )
 
 	local titanType = GetSoulTitanType( titan.GetTitanSoul() )
-	if ( titanType == "ogre" )
+	if ( titanType == "ogre" || titanType == "special_ogre" )
 	{
 		ShowMainTitanWeapons( titan ) //JFS: Because we hide the Titan's weapons upon kneeling for ogre
 	}
@@ -1368,6 +1399,20 @@ function PlayerDisembarksTitan( player )
 
 	local player3pAnim, player1pAnim
 	local player3pAudio, player1pAudio
+
+	if ( titanType == "special_ogre" )
+	{
+		titanType = "ogre"
+	}
+	if ( titanType == "special_atlas" )
+	{
+		titanType = "atlas"
+	}
+	if ( titanType == "special_stryder" )
+	{
+		titanType = "stryder"
+	}
+
 	if ( standing )
 	{
 		player3pAnim = "pt_dismount_" + titanType + "_stand"
