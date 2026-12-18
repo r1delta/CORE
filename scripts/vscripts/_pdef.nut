@@ -2,8 +2,23 @@
 ::pdef_enums <- {}
 ::pdef_keys <- {}
 
+// Lookups the persistence functions below make on every read and write. Enum names compare without case; an enum is
+// indexed by its lower case names (and by its values), rebuilt when the enum's size changes. A key's unpacked form
+// (UnpackKey) is kept once it is valid; a schema change starts both over.
+::pdef_enumIndex <- {}
+::pdef_unpackedKeys <- {}
+
+function ResetPersistenceLookups()
+{
+    if ( pdef_enumIndex.len() > 0 )
+        ::pdef_enumIndex <- {}
+    if ( pdef_unpackedKeys.len() > 0 )
+        ::pdef_unpackedKeys <- {}
+}
+
 function AddPersistenceKey(key, type) {
     pdef_keys[key] <- type
+    ResetPersistenceLookups()
 }
 
 function AddPersistenceEnum(key, table)
@@ -12,11 +27,38 @@ function AddPersistenceEnum(key, table)
 	//	table[k] += 1
 	//}
     pdef_enums[key] <- table
+    ResetPersistenceLookups()
 }
 
 function AddPersistenceArray(key, length)
 {
     pdef_arrays[key] <- length
+    ResetPersistenceLookups()
+}
+
+// enumName's index: { size, values = { lower case name -> value }, names = { value -> name } }. A name or value the enum
+// has twice keeps the first seen.
+function GetPersistenceEnumIndex( enumName )
+{
+    local items = pdef_enums[ enumName ]
+
+    if ( enumName in pdef_enumIndex && pdef_enumIndex[ enumName ].size == items.len() )
+        return pdef_enumIndex[ enumName ]
+
+    local values = {}
+    local names = {}
+    foreach ( name, value in items )
+    {
+        local lowerName = name.tolower()
+        if ( !( lowerName in values ) )
+            values[ lowerName ] <- value
+        if ( !( value in names ) )
+            names[ value ] <- name
+    }
+
+    local index = { size = items.len(), values = values, names = names }
+    pdef_enumIndex[ enumName ] <- index
+    return index
 }
 
 function InitPersistence()
@@ -2139,14 +2181,7 @@ function PersistenceEnumValueIsValid(enumName, value)
         return OldPersistEnumValueIsValid(enumName, value)
 	if (value == null || enumName == null) { return }
     if (enumName in pdef_enums)
-    {
-        value = value.tolower()
-        foreach (key, _ in pdef_enums[enumName])
-        {
-            if (key.tolower() == value)
-                return true
-        }
-    }
+        return value.tolower() in GetPersistenceEnumIndex( enumName ).values
     return false
 }
 
@@ -2188,11 +2223,10 @@ function PersistenceGetEnumIndexForItemName(enumName, itemName)
 			itemName = ""
 		else
 			itemName = itemName.tolower()
-        foreach (key, value in pdef_enums[enumName])
-        {
-            if (key.tolower() == itemName)
-                return value
-        }
+
+        local values = GetPersistenceEnumIndex( enumName ).values
+        if ( itemName in values )
+            return values[ itemName ]
     }
 
     return -1  // or null, depending on how you want to handle not found cases
@@ -2205,13 +2239,9 @@ function PersistenceGetEnumItemNameForIndex(enumName, index)
 
     if (enumName in pdef_enums)
     {
-        foreach (itemName, itemIndex in pdef_enums[enumName])
-        {
-            if (itemIndex == index)
-            {
-                return itemName
-            }
-        }
+        local names = GetPersistenceEnumIndex( enumName ).names
+        if ( index in names )
+            return names[ index ]
     }
     return null  // or "", depending on how you want to handle not found cases
 }
@@ -2231,8 +2261,20 @@ function isInteger(str) {
     }
     return true
 }
-// Helper function to unpack and validate keys
+// Helper function to unpack and validate keys. A valid key's unpacked form is kept (pdef_unpackedKeys); the enum checks
+// of an index differ off R1Delta (IsDelta), so only R1Delta's are kept.
 function UnpackKey(key) {
+    local isDelta = IsDelta()
+    if (isDelta && key in pdef_unpackedKeys)
+        return pdef_unpackedKeys[key]
+
+    local unpacked = UnpackKeyUncached(key)
+    if (isDelta && unpacked != null)
+        pdef_unpackedKeys[key] <- unpacked
+    return unpacked
+}
+
+function UnpackKeyUncached(key) {
     //printt("UnpackKey called with key:", key)
     local parts = split(key, ".")
     local currentPart = ""
