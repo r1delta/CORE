@@ -331,8 +331,8 @@ function SurvivalRing_Think()
 }
 
 // The ring's damage, until the ring is taken away (SurvivalRing_Clear): every SURVIVAL_RING_DAMAGE_INTERVAL seconds each
-// living player and Titan outside the ring loses the round's share of its full health. Whatever its health, it lasts as
-// long there as a player of Apex Legends does.
+// living player, Titan and AI Spectre outside the ring loses the round's share of its full health. Whatever its health, it
+// lasts as long there as a player of Apex Legends does.
 function SurvivalRing_DamageThink()
 {
 	level.ent.EndSignal( "SurvivalRing_Stop" )
@@ -355,6 +355,13 @@ function SurvivalRing_DamageThink()
 		{
 			if ( IsAlive( titan ) )
 				SurvivalRing_Damage( titan, share )
+		}
+
+		// the Spectre team's AI Spectres, so none of them is left fighting outside the ring
+		foreach ( spectre in GetNPCArrayByClass( "npc_spectre" ) )
+		{
+			if ( IsAlive( spectre ) )
+				SurvivalRing_Damage( spectre, share )
 		}
 	}
 }

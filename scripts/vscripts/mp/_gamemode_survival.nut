@@ -28,10 +28,10 @@ const SURVIVAL_PILOT_HP_MAX = 400
 const SURVIVAL_SPECTRE_HP_MAX = 150
 const SURVIVAL_SPECTRE_UPGRADE_TIME = 360
 const SURVIVAL_AI_RESPAWN_DELAY = 30
-const SURVIVAL_AI_COUNT = 32						// the AI Spectres of a match, at the least
-const SURVIVAL_AI_PER_TEAM = 4						// with more survivor teams in the match than that is for: a drop pod of Spectres for each
+const SURVIVAL_AI_COUNT = 64						// the AI Spectres of a match, at the least (Titanfall Online had 32)
+const SURVIVAL_AI_PER_TEAM = 8						// with more survivor teams in the match than that is for: two drop pods of Spectres for each
 const SURVIVAL_AI_COUNT_MAX = 120					// and no more than a server has been tried with (thirty teams' worth, on Kings Canyon)
-const SURVIVAL_AI_SQUAD_MEMBERS = 11				// the Spectres are in squads of about this many, as the 32 are in the mode's three
+const SURVIVAL_AI_SQUAD_MEMBERS = 11				// the Spectres are in squads of about this many: six for the 64, each dropping at its own point
 
 const SURVIVAL_POINT_SPECTRE = 1
 const SURVIVAL_POINT_PLAYER = 5

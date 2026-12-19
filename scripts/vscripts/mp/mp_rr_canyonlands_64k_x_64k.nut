@@ -15,6 +15,14 @@ function Mp_Rr_Canyonlands_main()
 	level.titanfallAnnounceFunc <- KingsCanyon_AnnounceTitanfall
 	level.kingsCanyonCautionTime <- 0.0
 
+	// Pilot spawn points under the terrain, in rooms a player cannot get out of (mp/spawn.nut IsSpawnpointRemovedByMap).
+	// Found on the live server: below the ground around them on every side and with solid world above.
+	level.mapRemovedSpawnpoints <- [
+		Vector( -768, -12858.7, 2740.03 ),
+		Vector( 5248, -4434.05, 1940.03 ),
+		Vector( 5632, -4434.05, 1940.03 ),
+	]
+
 	// Points of interest (mp/spawn.nut SetupPointsOfInterest): Apex's 17 hot zones, the info_survival_loot_hotzone script_refs
 	// of Apex's mp_rr_canyonlands_64k_x_64k_script.ent in their order there, moved to the converted map's coordinates, with
 	// their script_radius. Only 0, 1, 5, 7, 8 and 11 have pilot spawn points of the map; the others get some from spawn.nut.

@@ -710,9 +710,9 @@ function TeamDeathmatchSpawnNPCs( team )
 
 	while ( numFreeSlots >= GetSpawnSquadSize( team ) )
 	{
-		// Survival: no squad while no living survivor is in a point of interest it could drop at; the next try is
-		// level.npcRespawnWait later (TeamDeathmatchSpawnNPCsThink)
-		if ( GameRules.GetGameMode() == SURVIVAL && !GetPopulatedPOIDropPodSpawnPoint( SpawnPoints_GetDropPod(), team ) )
+		// Survival: no squad while no living survivor is in a point of interest inside the ring it could drop at; the next
+		// try is level.npcRespawnWait later (TeamDeathmatchSpawnNPCsThink)
+		if ( GameRules.GetGameMode() == SURVIVAL && !GetPopulatedPOIDropPodSpawnPoint( SurvivalRing_FilterSpawnpoints( SpawnPoints_GetDropPod() ), team ) )
 			return
 
 		// this will do all the heavy lifting of where and how many to spawn and what they should do once they are in the match.
@@ -778,7 +778,7 @@ function SpawnFrontlineSquad( team, numFreeSlots )
 	local spawnPoint
 	if ( GameRules.GetGameMode() == SURVIVAL )
 	{
-		spawnPoint = GetPopulatedPOIDropPodSpawnPoint( SpawnPoints_GetDropPod(), team )
+		spawnPoint = GetPopulatedPOIDropPodSpawnPoint( SurvivalRing_FilterSpawnpoints( SpawnPoints_GetDropPod() ), team )
 		if ( !spawnPoint )
 			return
 		populatedPOIGoal = GetDropPodSpawnPointPOI( spawnPoint ).goal

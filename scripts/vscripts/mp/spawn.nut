@@ -20,6 +20,7 @@ const POI_MIN_PILOT_SPAWNS = 4
 const POI_GENERATED_PILOT_SPAWNS = 12 // per Survival team the point of interest takes first (startTeams)
 const POI_PILOT_SPAWN_SPACING = 384 // minimum distance (2D) from the other pilot spawn points of the point of interest
 const DROPPOD_FALLBACK_PER_POI = 3
+const MAP_REMOVED_SPAWNPOINT_MATCH_DIST = 16 // a spawn point this close to an origin of level.mapRemovedSpawnpoints is removed
 const DROPPOD_FALLBACK_SPACING = 384 // minimum distance (2D) between two drop pod spawn points of one point of interest
 const DROPPOD_FALLBACK_SKY_TRACE = 30000 // how far up the open-sky trace goes
 const DROPPOD_FALLBACK_POD_RADIUS = 32 // half width of the hull traced up to the sky
@@ -539,6 +540,12 @@ function GameModeRemove( spawnpoint )
 			break
 	}
 
+	if ( IsSpawnpointRemovedByMap( spawnpoint ) )
+	{
+		spawnpoint.Destroy()
+		return true
+	}
+
 	local gamemodeKey = "gamemode_" + gameMode
 	if ( spawnpoint.HasKey( gamemodeKey ) && (spawnpoint.kv[gamemodeKey] == "0" || spawnpoint.kv[gamemodeKey] == "") )
 	{
@@ -548,6 +555,22 @@ function GameModeRemove( spawnpoint )
 	}
 	//printt( "keeping spawnpoint", spawnpoint.GetClassname() )
 
+	return false
+}
+
+// A map lists the spawn points it cannot use in level.mapRemovedSpawnpoints, by origin: a converted map can carry some in
+// places a player cannot leave (Kings Canyon's rooms under the terrain).
+function IsSpawnpointRemovedByMap( spawnpoint )
+{
+	if ( !( "mapRemovedSpawnpoints" in level ) )
+		return false
+
+	local origin = spawnpoint.GetOrigin()
+	foreach ( removed in level.mapRemovedSpawnpoints )
+	{
+		if ( DistanceSqr( origin, removed ) <= MAP_REMOVED_SPAWNPOINT_MATCH_DIST * MAP_REMOVED_SPAWNPOINT_MATCH_DIST )
+			return true
+	}
 	return false
 }
 
