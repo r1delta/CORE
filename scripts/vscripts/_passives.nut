@@ -33,7 +33,6 @@ function main()
 			break
 	}
 
-	RegisterSignal( "GlobalMinimapScan" )
 }
 
 function InitPassives( player )
@@ -103,6 +102,10 @@ function GivePassive( player, passive )
 		case PAS_MARATHON_CORE:
 			player.GiveExtraWeaponMod( "mod_marathon_core" )
 			break
+		
+		//case "pas_angled_boosters":
+			//player.GiveExtraWeaponMod( "pas_angled_boosters" )
+			//break
 	}
 }
 
@@ -284,11 +287,12 @@ function GetRevealParms( player )
 
 function UpdateMinimapStatusToOtherPlayers( player )
 {
+	local team = player.GetTeam()
 	local players = GetPlayerArray()
 	foreach ( otherPlayer in players )
 	{
 		// teammates are on minimap by default
-		if ( ShouldPreventFriendlyFire( player, otherPlayer ) )
+		if ( team == otherPlayer.GetTeam() )
 			continue
 
 		local reveal = GetRevealParms( otherPlayer )
@@ -300,11 +304,12 @@ Globalize( UpdateMinimapStatusToOtherPlayers )
 
 function UpdateTitanMinimapStatusToOtherPlayers( titan )
 {
+	local team = titan.GetTeam()
 	local players = GetPlayerArray()
 	foreach ( otherPlayer in players )
 	{
 		// teammates are on minimap by default
-		if ( ShouldPreventFriendlyFire( titan, otherPlayer ) )
+		if ( team == otherPlayer.GetTeam() )
 			continue
 
 		local reveal = GetRevealParms( otherPlayer )
@@ -318,11 +323,12 @@ Globalize( UpdateTitanMinimapStatusToOtherPlayers )
 
 function UpdateAIMinimapStatusToOtherPlayers( guy )
 {
+	local team = guy.GetTeam()
 	local players = GetPlayerArray()
 	foreach ( otherPlayer in players )
 	{
 		// teammates are on minimap by default
-		if ( ShouldPreventFriendlyFire( guy, otherPlayer ) )
+		if ( team == otherPlayer.GetTeam() )
 			continue
 
 		local reveal = GetRevealParms( otherPlayer )
@@ -334,6 +340,7 @@ Globalize( UpdateAIMinimapStatusToOtherPlayers )
 
 function UpdateMinimapStatus( player )
 {
+	local team = player.GetTeam()
 	local reveal = GetRevealParms( player )
 
 	local players = GetPlayerArray()
@@ -341,31 +348,17 @@ function UpdateMinimapStatus( player )
 	{
 		foreach ( target in players )
 		{
-			if ( !ShouldPreventFriendlyFire( target, player ) )
+			if ( team != target.GetTeam() )
 				target.Minimap_AlwaysShow( TEAM_INVALID, player )
-
-			// Not sure why the code above doesnt work on ffa, even if i remove the ShouldPreventFriendlyFire check
-			if ( IsFFABased() )
-			{
-				target.Minimap_AlwaysShow( TEAM_IMC, player )
-				target.Minimap_AlwaysShow( TEAM_MILITIA, player )
-			}
 		}
 	}
 	else
 	{
 		foreach ( target in players )
 		{
-			if ( !ShouldPreventFriendlyFire( target, player ) )
+			if ( team != target.GetTeam() )
 			{
 				target.Minimap_DisplayDefault( TEAM_INVALID, player )
-			}
-
-			// Not sure why the code above doesnt work on ffa, even if i remove the ShouldPreventFriendlyFire check
-			if ( IsFFABased() )
-			{
-				target.Minimap_DisplayDefault( TEAM_IMC, player )
-				target.Minimap_DisplayDefault( TEAM_MILITIA, player )
 			}
 		}
 	}
@@ -375,31 +368,17 @@ function UpdateMinimapStatus( player )
 	{
 		foreach ( target in titans )
 		{
-			if ( !ShouldPreventFriendlyFire( target, player ) )
+			if ( team != target.GetTeam() )
 				target.Minimap_AlwaysShow( TEAM_INVALID, player )
-
-			// Not sure why the code above doesnt work on ffa, even if i remove the ShouldPreventFriendlyFire check
-			if ( IsFFABased() )
-			{
-				target.Minimap_AlwaysShow( TEAM_IMC, player )
-				target.Minimap_AlwaysShow( TEAM_MILITIA, player )
-			}
 		}
 	}
 	else
 	{
 		foreach ( target in titans )
 		{
-			if ( !ShouldPreventFriendlyFire( target, player ) )
+			if ( team != target.GetTeam() )
 			{
 				target.Minimap_DisplayDefault( TEAM_INVALID, player )
-			}
-
-			// Not sure why the code above doesnt work on ffa, even if i remove the ShouldPreventFriendlyFire check
-			if ( IsFFABased() )
-			{
-				target.Minimap_DisplayDefault( TEAM_IMC, player )
-				target.Minimap_DisplayDefault( TEAM_MILITIA, player )
 			}
 		}
 	}
@@ -411,30 +390,16 @@ function UpdateMinimapStatus( player )
 	{
 		foreach ( target in ai )
 		{
-			if ( !ShouldPreventFriendlyFire( target, player ) )
+			if ( team != target.GetTeam() )
 				target.Minimap_AlwaysShow( TEAM_INVALID, player )
-
-			// Not sure why the code above doesnt work on ffa, even if i remove the ShouldPreventFriendlyFire check
-			if ( IsFFABased() )
-			{
-				target.Minimap_AlwaysShow( TEAM_IMC, player )
-				target.Minimap_AlwaysShow( TEAM_MILITIA, player )
-			}
 		}
 	}
 	else
 	{
 		foreach ( target in ai )
 		{
-			if ( !ShouldPreventFriendlyFire( target, player ) )
+			if ( team != target.GetTeam() )
 				target.Minimap_DisplayDefault( TEAM_INVALID, player )
-
-			// Not sure why the code above doesnt work on ffa, even if i remove the ShouldPreventFriendlyFire check
-			if ( IsFFABased() )
-			{
-				target.Minimap_DisplayDefault( TEAM_IMC, player )
-				target.Minimap_DisplayDefault( TEAM_MILITIA, player )
-			}
 		}
 	}
 
@@ -464,7 +429,6 @@ function ScanMinimap( player )
 
 	player.EndSignal( "Disconnected" )
 	player.EndSignal( "OnDeath" )
-	player.EndSignal( "GlobalMinimapScan" )
 
 	EmitSoundOnEntity( player, "AngelCity_Scr_SearchLaserSweep"	)
 	local handle = player.GetEncodedEHandle()
@@ -487,10 +451,12 @@ function MinimapNPCSpawned( guy )
 {
 	// show up on minimap for player that has the passive
 
-	local players = GetPlayerArray()
+	local team = guy.GetTeam()
+	local otherTeam = GetOtherTeam( team )
+	local players = GetPlayerArrayOfTeam( otherTeam )
 	foreach ( player in players )
 	{
-		if ( !PlayerRevealsNPCs( player ) || ShouldPreventFriendlyFire( guy, player ) )
+		if ( !PlayerRevealsNPCs( player ) )
 			continue
 
 		guy.Minimap_AlwaysShow( TEAM_INVALID, player )
@@ -507,10 +473,12 @@ function PlayerRevealsPlayers( player )
 
 function MinimapPlayerConnected( guy )
 {
-	local players = GetPlayerArray()
+	local team = guy.GetTeam()
+	local otherTeam = GetOtherTeam( team )
+	local players = GetPlayerArrayOfTeam( otherTeam )
 	foreach ( player in players )
 	{
-		if ( !PlayerRevealsPlayers( player ) || ShouldPreventFriendlyFire( guy, player ) )
+		if ( !PlayerRevealsPlayers( player ) )
 			continue
 
 		guy.Minimap_AlwaysShow( TEAM_INVALID, player )

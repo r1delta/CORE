@@ -1,0 +1,74 @@
+
+SETTINGS IN CROWBAR ( assuming initial studiomdl setup complete )
+
+*Can skip if you have it good to go
+
+Check all the following ( Basic "What works for me" but may help you ):
+
+-QC file
+-Each $texturegroup skin-family on single line
+-Only changed materials in $texturegroup lines
+-Include $definebone lines
+-Use MixedCase for keywords
+-Reference mesh SMD file
+-Remove path from material file names
+
+-LOD mesh SMD files
+-Physics mech SMD file
+-Vertex animation VTA file
+-Procedural bones VRD file
+-Bone animation SMD files
+-Place in "anims" subfolder
+
+*No clue what some do but sounds important
+
+MODEL IMPORT
+
+Crowbar to decompile the .mdl file.
+Click on the .qc file for decompiled model
+Put near the top of the .qc this: $MaxVerts 999999
+-this is to help recompile though may need to remove some LODs if it still doesn't.
+Recompile when done using crowbar
+Make sure the file with .dx90 is changed to .dx11 otherwise it will not show up
+Put in appropriate folder
+
+*Make sure material/model paths are correct or it'll be blinding purple
+EX:
+
+$ModelName "Titans/heavy/titan_heavy_deadbolt.mdl" ( legion model )
+$CDMaterials "models\titans\ogre" ( where I put his material )
+
+$TextureGroup "skinfamilies" ( applies textures which are VMT/VTF files )
+{
+	{ "t_h_legion_warpaint_skin01", "t_h_legion_nose_art_v00", "titan_damaged_limbs", "t_h_deadbolt_chassis_d_skn_01", "t_h_deadbolt_head_d_skn_01", "damage_alpha_kit_v1" }
+	{ "t_h_legion_warpaint_skin01", "t_h_legion_nose_art_v00", "titan_damaged_limbs", "t_h_deadbolt_chassis_d_skn_01", "t_h_deadbolt_head_d_skn_01", "damage_alpha_kit_v1" }
+	{ "mri_male_v1"                  "mri_male_v1"                  "mri_male_v1"                  "mri_male_v1"           "mri_male_v1"                     "mri_male_v1"                     "mri_male_v1"         "mri_male_v1"    "mri_male_v1"                 }
+}
+
+*Recommend Visual Studio Code as well
+
+MATERIAL IMPORT
+
+I use RSX to yank the Titanfall2 camo for the Holo-Pilot, 
+I put each image file into GIMP to convert it to a .tga file. 
+I then use VTF Edit to batch convert the .tga files into VTFs into another folder. 
+Then I copy the VTFs into the proper folder within the materials folder (Very Important!!!!). 
+Now when I make the VMT; I use the VTFs that were put under the materials folder tree. 
+Now I open the created VMT file using Visual Studio Code in which here I use a Titanfall1 VMT as reference (I used the Pilot VMTs as I was taking the Holo-Pilot over) to place mission text such as shininess and selfillum (glowy where used) basically to get it to look proper as the other models.
+
+NOTES:
+-Make sure any Titanfall2 Models are on .dx11 instead of the .dx90 otherwise it is invisible.
+
+-Replacing existing models uh, kinda makes the game go rogue and sometimes doesn't work.
+
+NOTICE: TTF2 _nml -> TTF1 _nml
+
+open the normal map in gimp
+colors > components > decompose > color model RGBA
+delete the empty blue layer
+import the models _cav texture as a new layer, and rename it to blue
+colors > components > compose > color model RGBA
+
+*Though if it doesn't have a _cav suppose just convert the _nml as you would the others.
+
+-YoshitheHut

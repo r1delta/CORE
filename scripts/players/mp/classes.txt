@@ -39,4 +39,6 @@
 //	import	"fireteam.set"
 //	import  "operator.set"
 //	import	"fireteam_droppod.set"
+	
+	import "titan_ordnance_ogre.set"
 }

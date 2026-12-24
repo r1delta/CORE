@@ -76,6 +76,8 @@ function InitPersistence()
     AddPersistenceKey("spawnAsTitan", "bool")
     AddPersistenceKey("haveSeenCustomCoop", "bool")
 
+	Globalize( add_setfile_persistance )
+
 
 
     ::gameModes <- {
@@ -283,8 +285,11 @@ function InitPersistence()
 	    titan_ogre = 2
 	    titan_stryder = 3
     }
+		//titan_ordnance_ogre = 4
 
     AddPersistenceEnum("titanSetFile", titanSetFile)
+
+	IncludeFile( "Yoshi's_All-Stars" )
 
     ::titanMod <- {
         NULL = 0
@@ -2170,7 +2175,6 @@ function InitPersistence()
     AddPersistenceKey("playlistAnnouncementSeen", "bool")
 	AddPersistenceKey("delta.everythingUnlocked", "bool")
 }
-InitPersistence()
 function IsDelta() {
     return !GetConVarBool("net_secure")
 }
@@ -2360,3 +2364,11 @@ function testpdef() {
     for (local k = 0; k < PersistenceGetEnumCount("unlockRefs"); k++)
 		printt(k, PersistenceGetEnumItemNameForIndex("unlockRefs", k))
 }
+
+function add_setfile_persistance( file, placement )// Unknown why this does not work now, will look into later -Y
+{
+	::titanSetFile[ file ] <- placement
+	//printt(::titanSetFile)
+}
+
+InitPersistence()
