@@ -3014,6 +3014,11 @@ function CodeCallback_OnGib( victim, modelName, attackDir, onFire )
 		return SpectreGibExplode( victim, modelName, attackDir, onFire )
 	}
 
+	if ( victim.IsMarvin() )
+	{
+		return MarvinGibExplode( victim, modelName, attackDir, onFire )
+	}
+
 	if ( !IsScriptGibTarget( victim ) )
 		return false
 

@@ -14,4 +14,6 @@ function main()
 	IncludeFileAllowMultipleLoads( "client/objects/cl_titan_stryder" )
 	IncludeFileAllowMultipleLoads( "client/objects/cl_titan_destroyer" )
 	IncludeFileAllowMultipleLoads( "client/objects/cl_spectre" )
+
+	IncludeFileAllowMultipleLoads( "client/objects/cl_marvin" )
 }

@@ -159,6 +159,17 @@ function main()
 		PrecacheModel( "models/gibs/titan_gibs/og_gib_hatch_d.mdl" )
 		PrecacheModel( "models/gibs/titan_gibs/og_gib_r_forarm_d.mdl" )
 
+		//MARVIN GIBS
+		PrecacheModel( "models/robots/marvin/marvin_gib_arm_l.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_arm_r.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_chest.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_foot_l.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_foot_r.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_head.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_head_shooter.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_leg_l.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_leg_r.mdl" )
+		PrecacheModel( "models/robots/marvin/marvin_gib_worker_camera.mdl" )
 
 		Globalize( ExplodeTitanBits )
 		Globalize( GetGibModel )
@@ -350,7 +361,7 @@ function HandleDeathPackage( entity, damageInfo )
 			PlayDeathSound( entity, damageInfo )
 	}
 
-	if ( (dpFlags & DF_SPECTRE_GIB) && entity.IsSpectre() )
+	if ( ( dpFlags & DF_SPECTRE_GIB ) && ( entity.IsSpectre() || entity.IsMarvin() || ( entity.IsPlayer() && entity.GetPlayerSettingsField( "footstep_type" ) == "robot" ) ) )
 	{
 		local gibModel = GetGibModel( entity )
 		if ( gibModel )
@@ -686,7 +697,7 @@ function GetGibModel( entity )
 	if ( entity.IsHuman() )
 		return "models/gibs/human_gibs.mdl"
 
-	if ( entity.IsSpectre() )
+	if ( entity.IsSpectre() || entity.IsMarvin() )
 		return "models/gibs/human_gibs.mdl"
 
 	return null
