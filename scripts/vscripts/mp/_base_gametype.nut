@@ -1568,6 +1568,10 @@ function PlayerShouldObserve( player, alreadyObserving = false )
 	if (player.s.respawnCount > 0 && (Time() - player.s.postDeathThreadStartTime) < respawn_delay)
 		return true
 
+	// a game mode's own respawn delay for this player (Survival's respawn timer), whatever the playlist says
+	if ( Time() < player.s.respawnNotBeforeTime )
+		return true
+
 	//if ( IsRoundBased() && GetGameState() > eGameState.SuddenDeath  ) //TODO: Should make this work again so you don't spawn after a round has been won. Probably need to do a check on RoundScoreLimit_Complete, since we need to spawn in epilogue.
 	//	return true
 
@@ -3135,6 +3139,7 @@ function CodeCallback_OnClientConnectionStarted( player )
 	player.s.lastRodeoTime <- 0 // used to stop you from re-auto-rodeo'ing
 	player.s.lastDeathTime <- 0
 	player.s.postDeathThreadStartTime <- 0
+	player.s.respawnNotBeforeTime <- 0		// Time() before which the player does not respawn (PlayerShouldObserve)
 	player.s.cloakedShotsAllowed <- 0
 	player.s.lastDamageTime <- 0
 	player.s.lastHealUseEndTime <- 0

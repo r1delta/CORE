@@ -1,7 +1,7 @@
 // Survival: the HUD.
 //   - The score panel at the bottom left (MainHud_InitScoreBars in cl_main_hud.nut) has the team XP and the own health and
-//     lives for rows instead of two teams' names and scores, and its bars are the way to the next team level and the health
-//     (UpdateScorePanel).
+//     the team's respawn tokens for rows instead of two teams' names and scores, and its bars are the way to the next team
+//     level and the health (UpdateScorePanel).
 //   - Above the score panel, the teammates, one row each: the name, the health or the time until that player
 //     respawns, and his Titan. They are part of the cockpit's HUD, which is warped (scripts/screens/survival_hud.res):
 //     every cockpit has its own elements, with what they show (SurvivalHud_CockpitCreated).
@@ -38,8 +38,7 @@ foreach ( face in [ "brp_m", "cqp_m", "dmp_m", "brp_f", "cqp_f", "dmp_f", "atlas
 function main()
 {
 	Globalize( ServerCallback_TeamPointChanged )
-	Globalize( ServerCallback_LifePointChanged )
-	Globalize( ServerCallback_FriendlyPlayerRespawned )
+	Globalize( ServerCallback_RespawnTokensChanged )
 	Globalize( ServerCallback_SurvivalTeamWipeout )
 	Globalize( ServerCallback_SurvivalBecameSpectre )
 	Globalize( UpdateSurvivalHud )
@@ -55,10 +54,10 @@ function main()
 
 	file.SpectreHelp <- []			// under the Spectre announcement, a line per ability (ShowSpectreHelp)
 
-	file.MyLifePoint <- 0
+	file.RespawnTokens <- 0	// the team's respawn tokens
 	file.TeamPoint <- null	// team XP, XP for the next level and team level from the server, null until it sent them
 
-	// the teammates shown, by row: { player, alive, deathTime }, deathTime being when that player died while seen alive
+	// the teammates shown, by row: { player, alive }
 	file.MyTeamPlayers <- []
 
 	AddCreatePilotCockpitCallback( SurvivalHud_CockpitCreated )
@@ -129,22 +128,9 @@ function ServerCallback_TeamPointChanged( TeamPoint, TeamPointMax, TeamLevel )
 	UpdateSurvivalHud()
 }
 
-function ServerCallback_LifePointChanged( LifePoint )
+function ServerCallback_RespawnTokensChanged( RespawnTokens )
 {
-	file.MyLifePoint = LifePoint
-	UpdateSurvivalHud()
-}
-
-// A teammate respawned: his row stops counting down
-function ServerCallback_FriendlyPlayerRespawned( PlayerEHandle )
-{
-	local respawnedPlayer = GetEntityFromEncodedEHandle( PlayerEHandle )
-	foreach ( teamPlayer in file.MyTeamPlayers )
-	{
-		if ( teamPlayer.player == respawnedPlayer )
-			teamPlayer.deathTime = 0
-	}
-
+	file.RespawnTokens = RespawnTokens
 	UpdateSurvivalHud()
 }
 
@@ -260,8 +246,9 @@ function HudStateChanged( hud, name, state )
 
 // A score panel: the one of the cockpit the view is in, or the one the player has without a cockpit. Its first row is the
 // team XP, with the way to the next team level as its bar; Spectres have no team XP. Its second row is the player's health
-// and lives, with the health as its bar. A panel comes with the two teams' names and scores, and gets them again when the
-// player changes teams (UpdateScoreboardTeamProperties): it is taken over when its first row is the team's name.
+// and the team's respawn tokens (a Spectre's health only), with the health as its bar. A panel comes with the two teams'
+// names and scores, and gets them again when the player changes teams (UpdateScoreboardTeamProperties): it is taken over
+// when its first row is the team's name.
 // RoundScoreThink leaves the bars of a panel that is taken over alone.
 function UpdateScorePanel( vgui, player, isSurvivor )
 {
@@ -312,17 +299,20 @@ function UpdateScorePanel( vgui, player, isSurvivor )
 
 	local health = max( 0, player.GetHealth() )		// a killing blow leaves it below zero
 	local maxHealth = player.GetMaxHealth()
-	local healthState = health + "/" + maxHealth + "/" + file.MyLifePoint
+	local healthState = health + "/" + maxHealth + "/" + ( isSurvivor ? file.RespawnTokens : "" )
 	if ( shown.health != healthState )
 	{
 		shown.health = healthState
-		panel.Enemy_Team.SetText( "#SURVIVAL_MY_HP", health, maxHealth, file.MyLifePoint )
+		if ( isSurvivor )
+			panel.Enemy_Team.SetText( "#SURVIVAL_MY_HP", health, maxHealth, file.RespawnTokens )
+		else
+			panel.Enemy_Team.SetText( "#SURVIVAL_TEAM_MEMBER_HP", health, maxHealth )
 		panel.ScoresEnemy.SetBarProgress( maxHealth > 0 ? min( health.tofloat() / maxHealth, 1.0 ) : 0.0 )
 	}
 }
 
 // The chips at the top right. A team counts while it has a player on it, and a survivor counts while on such a team, dead
-// or alive: a dead survivor is still in the match until out of lives, which moves that player to the Spectre team. The
+// or alive: a dead survivor is still in the match until his whole team is dead, which moves it to the Spectre team. The
 // kills are the players the local player has killed, as on a scoreboard.
 function UpdateHudCounts( player )
 {
@@ -353,7 +343,7 @@ function UpdateHudCounts( player )
 	file.Counts.Show()
 }
 
-// Finds the other players on the local player's team, one per row, and notes when each of them dies. A teammate keeps his
+// Finds the other players on the local player's team, one per row, and whether each of them is alive. A teammate keeps his
 // row while he stays on the team.
 function SetupMyTeamMembers( player, isSurvivor )
 {
@@ -378,7 +368,7 @@ function SetupMyTeamMembers( player, isSurvivor )
 			}
 
 			if ( teamPlayer == null )
-				teamPlayer = { player = p, alive = false, deathTime = 0 }
+				teamPlayer = { player = p, alive = false }
 
 			teamPlayers.append( teamPlayer )
 			if ( teamPlayers.len() == SURVIVAL_HUD_TEAM_MEMBER_ROWS )
@@ -389,12 +379,25 @@ function SetupMyTeamMembers( player, isSurvivor )
 	file.MyTeamPlayers = teamPlayers
 
 	foreach ( teamPlayer in teamPlayers )
+		teamPlayer.alive = IsAlive( teamPlayer.player )
+}
+
+// The Time() the dead survivor respawns when the respawn timer is up (survivalRespawnTime, mp/_gamemode_survival.nut), 0
+// while he does not sit it out or it is up. Reading it throws before the player's networked vars have come from the server
+// (seen once right after joining).
+function GetRespawnTimerEnd( player )
+{
+	local respawnTime = 0
+	try
 	{
-		local alive = IsAlive( teamPlayer.player )
-		if ( teamPlayer.alive && !alive )
-			teamPlayer.deathTime = Time()
-		teamPlayer.alive = alive
+		respawnTime = player.nv.survivalRespawnTime
 	}
+	catch ( error )
+	{
+		return 0
+	}
+
+	return respawnTime > Time() ? respawnTime : 0
 }
 
 // A living teammate's Titan. The server tells of the build (survivalTitanTime, mp/_gamemode_survival.nut).
@@ -413,8 +416,8 @@ function GetTeamMemberTitan( player )
 	return titanTime <= Time() ? TEAM_MEMBER_TITAN_READY : TEAM_MEMBER_TITAN_BUILDING
 }
 
-// A teammate's row: his name, and under it his health while he is alive, the time until he respawns while he waits for
-// that, in red, and that he is dead otherwise. The icon before it is a Pilot, a Titan while he is in his, or both while
+// A teammate's row: his name, and under it his health while he is alive, the time until he respawns while he sits out the
+// respawn timer, in red, and that he is dead otherwise. The icon before it is a Pilot, a Titan while he is in his, or both while
 // his Titan is out without him. At the end of the row is the Titan he can call, bright, or the Titan that is being
 // built, faint, with the time until it is ready under it.
 function ShowMyTeamPlayerInfo( hud )
@@ -435,13 +438,7 @@ function ShowMyTeamPlayerInfo( hud )
 		local name = teamPlayer.player.GetPlayerName()
 		local health = teamPlayer.alive ? teamPlayer.player.GetHealth() : 0
 		local maxHealth = teamPlayer.alive ? teamPlayer.player.GetMaxHealth() : 0
-		local respawnTime = 0
-		if ( !teamPlayer.alive && teamPlayer.deathTime > 0 )
-		{
-			respawnTime = teamPlayer.deathTime + GetCurrentPlaylistVarInt( "riff_respawn_delay", 0 )
-			if ( respawnTime < Time() )
-				respawnTime = 0
-		}
+		local respawnTime = teamPlayer.alive ? 0 : GetRespawnTimerEnd( teamPlayer.player )
 
 		local titan = teamPlayer.alive ? GetTeamMemberTitan( teamPlayer.player ) : TEAM_MEMBER_TITAN_NONE
 		local titanTime = titan == TEAM_MEMBER_TITAN_BUILDING ? teamPlayer.player.nv.survivalTitanTime : 0
@@ -507,17 +504,13 @@ function ShowMyTeamPlayerInfo( hud )
 	}
 }
 
-// The time until the local player respawns shows while a survivor is dead and waiting, but not over the kill replay.
-// Spectres are left out: they respawn without the delay being shown, and nobody respawns once the evac has started.
+// The time until the local player respawns shows while a survivor is dead and sits out the respawn timer, but not over the
+// kill replay. A survivor who spent a respawn token and the Spectres respawn right after the kill replay.
 function UpdateRespawnTimer( player, isSurvivor )
 {
 	local respawnTime = 0
-	if ( isSurvivor && !IsAlive( player ) && !IsWatchingKillReplay() && player.cv.killReplayTimeOfDeath > 0 )
-	{
-		respawnTime = player.cv.killReplayTimeOfDeath + GetCurrentPlaylistVarInt( "riff_respawn_delay", 0 )
-		if ( respawnTime < Time() )
-			respawnTime = 0
-	}
+	if ( isSurvivor && !IsAlive( player ) && !IsWatchingKillReplay() )
+		respawnTime = GetRespawnTimerEnd( player )
 
 	if ( file.RespawnTime == respawnTime )
 		return

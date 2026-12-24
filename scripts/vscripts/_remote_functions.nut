@@ -263,6 +263,10 @@ if ( IsMultiplayer() )
 		// A player's Titan, for the HUD of his teammates (UpdateTitanTimes in mp/_gamemode_survival.nut): 0 for a Titan
 		// that is ready, the Time() it is ready while it is built, -1 without one
 		RegisterEntityVar_AllSynced( "player", "survivalTitanTime", -1.0 )
+
+		// The Time() a dead survivor respawns when the respawn timer is up, 0 while he does not sit it out (mp/_gamemode_survival.nut
+		// Survival_SetRespawnTime), for his HUD and his teammates'
+		RegisterEntityVar_AllSynced( "player", "survivalRespawnTime", 0.0 )
 	}
 
 	if ( GAMETYPE == BIG_BROTHER )
@@ -412,12 +416,11 @@ if ( IsMultiplayer() )
 
 	// Survival
 	Remote.RegisterFunction( "ServerCallback_TeamPointChanged" )			// team point, team point needed for the next level, team level
-	Remote.RegisterFunction( "ServerCallback_LifePointChanged" )			// lives left
-	Remote.RegisterFunction( "ServerCallback_FriendlyPlayerRespawned" )		// encoded EHandle of the teammate who respawned
+	Remote.RegisterFunction( "ServerCallback_RespawnTokensChanged" )		// respawn tokens of the player's team
 	Remote.RegisterFunction( "ServerCallback_SurvivalTeamWipeout" )			// a survivor team was wiped out: survivor teams left
 	Remote.RegisterFunction( "ServerCallback_SurvivalBecameSpectre" )		// the player's team was wiped out and he respawned as a Spectre
 	Remote.RegisterFunction( "ServerCallback_SurvivalLootFitted" )			// the sight or mod the player asked for is on his weapon
-	Remote.RegisterFunction( "ServerCallback_SurvivalLifeTaken" )			// the player took a life from the ground
+	Remote.RegisterFunction( "ServerCallback_SurvivalRespawnTokenTaken" )	// the player took a respawn token from the ground
 	Remote.RegisterFunction( "ServerCallback_EnableStimmedForever" )
 
 
