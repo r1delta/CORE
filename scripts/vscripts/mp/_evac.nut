@@ -1159,7 +1159,16 @@ function EvacShipMain( health = EVAC_DROPSHIP_HEALTH, shield = EVAC_DROPSHIP_SHI
 	dropshipSounds.append( hoverSound )
 	EmitSoundOnEntity( dropship, hoverSound )
 
-	wait GetTimeTillDepartureAnim()
+	// --- INSTANT TAKEOFF ---
+	local departureTime = Time() + GetTimeTillDepartureAnim()
+	while ( Time() < departureTime )
+	{
+		if ( level.playersOnDropship.len() > 0 && level.playersOnDropship.len() >= GetNumberOfEvacPlayersAlive() )
+		{
+			break
+		}
+		wait 0.25
+	}
 
 	FadeOutSoundOnEntity( dropship, hoverSound, 1.0 )
 	local flyoutSound = soundPrefix + "Evac_FlyOut"

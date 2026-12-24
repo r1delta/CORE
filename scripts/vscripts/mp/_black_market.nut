@@ -246,7 +246,7 @@ function GenerateRandomBurnCardPack( pack_data )
             cardPack = MakeCardArrayForPack( minRares, totalCards, [ CT_SPECIAL, CT_TACTICAL ] )
             break
         case "shop_bc_ordnance_pack":
-            cardPack = MakeCardArrayForPack( minRares, totalCards, [ CT_ORDNANCE ] )
+            cardPack = MakeCardArrayForPack( minRares, totalCards, [ CT_ORDNANCE, CT_FRAG ] )
             break
         case "shop_bc_boost_pack":
             cardPack = MakeCardArrayForPack( minRares, totalCards, [ CT_BUILDTIME ] )
