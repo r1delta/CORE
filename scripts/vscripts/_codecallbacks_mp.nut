@@ -152,9 +152,28 @@ function CodeCallback_DamagePlayerOrNPC( ent, damageInfo )
 	local savedDamage = damageInfo.GetDamage()
 	local shieldDamage = 0
 
+	// the Titan's state before the hit, for AddTitanDamageScore
+	local scoreTitanDamage = entIsTitan && IsAlive( ent ) && ModeScoresTitanDamage()
+	local titanSoul = null
+	local titanHealth = 0
+	local titanShield = 0
+	local titanDoomed = false
+	if ( scoreTitanDamage )
+	{
+		titanSoul = ent.GetTitanSoul()
+		titanHealth = ent.GetHealth()
+		titanShield = titanSoul.GetShieldHealth()
+		titanDoomed = ent.GetDoomedState()
+	}
+
 	if ( entIsPlayer )
 	{
 		shieldDamage = PlayerTookDamage( ent, damageInfo, attacker, inflictor, damageSourceId )
+
+		// before the return: a hit the shield took whole has no damage left
+		if ( scoreTitanDamage )
+			AddTitanDamageScore( ent, attacker, damageInfo, titanSoul, titanHealth, titanShield, titanDoomed )
+
 		if ( damageInfo.GetDamage() == 0 )
 			return
 
@@ -170,6 +189,9 @@ function CodeCallback_DamagePlayerOrNPC( ent, damageInfo )
 		{
 			shieldDamage = Titan_NPCTookDamage( ent, damageInfo )
 			savedDamage = damageInfo.GetDamage()
+
+			if ( scoreTitanDamage )
+				AddTitanDamageScore( ent, attacker, damageInfo, titanSoul, titanHealth, titanShield, titanDoomed )
 		}
 
 		PlayerDamageFeedback( ent, damageInfo )
@@ -282,6 +304,50 @@ function CodeCallback_DamagePlayerOrNPC( ent, damageInfo )
 		printt( "    final damage done:", damageInfo.GetDamage() )
 }
 
+
+// The modes with a Titan Damage column on the scoreboard. It is the player's defense score, which these modes have no
+// other use for: clients get it and the end-of-game scoreboard saves it.
+function ModeScoresTitanDamage()
+{
+	switch ( GAMETYPE )
+	{
+		case LAST_TITAN_STANDING:
+		case WINGMAN_LAST_TITAN_STANDING:
+		case TITAN_BRAWL:
+		case TITAN_BRAWL_AUTO:
+		case TURBO_TITAN_BRAWL:
+		case TITAN_FFA:
+		case TURBO_TITAN_FFA:
+			return true
+	}
+
+	return false
+}
+
+// Counts the shield and health an enemy Titan lost to this hit, doomed health included. health, shield and doomed are
+// the Titan's before the hit. The health a doomed Titan loses by itself is nobody's damage.
+function AddTitanDamageScore( titan, attacker, damageInfo, soul, health, shield, doomed )
+{
+	if ( !GamePlayingOrSuddenDeath() || !IsValid( attacker ) )
+		return
+
+	if ( damageInfo.GetCustomDamageType() & DF_DOOMED_HEALTH_LOSS )
+		return
+
+	// a player's auto-Titan scores for the player, as with Titan kills
+	local player = attacker.IsPlayer() ? attacker : GetPlayerFromEntity( attacker )
+	if ( !IsValid( player ) || !player.IsPlayer() || ShouldPreventFriendlyFire( titan, attacker ) )
+		return
+
+	// the hit that dooms a Titan takes all of its health; with auto-eject its damage is 0 by now
+	local healthDamage = min( health, damageInfo.GetDamage() )
+	if ( !doomed && titan.GetDoomedState() )
+		healthDamage = health
+
+	local damage = healthDamage + max( 0, shield - soul.GetShieldHealth() )
+	local score = player.GetDefenseScore() + ( damage + 0.5 ).tointeger()
+	player.SetDefenseScore( min( score, MAX_NETWORKED_PLAYER_SCORE ) )
+}
 
 function TitanDamageFlinch( ent, attacker, damageInfo )
 {

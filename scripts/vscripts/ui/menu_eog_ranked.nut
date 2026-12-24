@@ -1182,17 +1182,29 @@ function GetRankedMatchData()
 
 	// In free for all the first players in the scoreboard order are on the IMC side and the rest on the Militia side,
 	// playerIndex is the place of the player in that order, and every other player is an opponent
+	// Fireteam and Wingman FFA are saved the same way, team by team: the players of the other teams are the opponents
 	local freeForAll = RankedMatchWasFreeForAll()
+	local savedTeams = EOGGetSavedTeams()
+	local oneList = freeForAll || savedTeams.len() > 0
+	local listIndex = GetPersistentVar( "savedScoreboardData.playerIndex" )
 	local myTeam = GetPersistentVar( "savedScoreboardData.playerTeam" )
+
+	local mySavedTeam
+	foreach ( savedTeam in savedTeams )
+	{
+		if ( listIndex >= savedTeam.firstPlayer && listIndex < savedTeam.firstPlayer + savedTeam.numPlayers )
+			mySavedTeam = savedTeam
+	}
 
 	local total = 0
 	foreach ( team, teamVar in playerDataVars )
 	{
 		local playerIndex
-		if ( freeForAll )
-			playerIndex = GetPersistentVar( "savedScoreboardData.playerIndex" ) - ( team == TEAM_IMC ? 0 : numPlayers[ TEAM_IMC ] )
+		local firstIndex = team == TEAM_IMC ? 0 : numPlayers[ TEAM_IMC ]
+		if ( oneList )
+			playerIndex = listIndex - firstIndex
 		else if ( myTeam == team )
-			playerIndex = GetPersistentVar( "savedScoreboardData.playerIndex" )
+			playerIndex = listIndex
 
 		for ( local i = 0 ; i < numPlayers[ team ]; i++ )
 		{
@@ -1205,8 +1217,12 @@ function GetRankedMatchData()
 
 			local isPlayer = playerIndex != null && playerIndex == i
 			local rowTeam = team
-			if ( freeForAll )
-				rowTeam = isPlayer ? myTeam : GetEnemyTeam( myTeam )
+			if ( oneList )
+			{
+				local index = firstIndex + i
+				local isTeammate = mySavedTeam != null && index >= mySavedTeam.firstPlayer && index < mySavedTeam.firstPlayer + mySavedTeam.numPlayers
+				rowTeam = isPlayer || isTeammate ? myTeam : GetEnemyTeam( myTeam )
+			}
 
 			playerData.append( { name = name, gen = gen, playingRanked = playingRanked, rank = rank, team = rowTeam, isPlayer = isPlayer, lvl = lvl, matchPerformance = matchPerformance } )
 			total += matchPerformance

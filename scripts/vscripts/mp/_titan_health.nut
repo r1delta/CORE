@@ -334,7 +334,7 @@ function Titan_PlayerTookDamage( player, damageInfo, attacker, critHit )
 	if ( damageInfo.GetDamageSourceIdentifier() == eDamageSourceId.fall )
 	{
 		damageInfo.SetForceKill( true )
-		return
+		return 0
 	}
 
 	if ( player.IsDemigod() )

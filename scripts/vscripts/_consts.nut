@@ -1893,6 +1893,8 @@ const SCOREBOARD_MATERIAL_MARKED_FOR_DEATH_TARGET_KILLS = "../ui/menu/scoreboard
 const SCOREBOARD_MATERIAL_VICTORY_CONTRIBUTION = "../ui/menu/scoreboard/sb_icon_victory_contribution"
 const SCOREBOARD_MATERIAL_BOMB_PLANTED = "../ui/menu/scoreboard/sb_icon_bomb_planted"
 const SCOREBOARD_MATERIAL_BOMB_DEFUSED = "../ui/menu/scoreboard/sb_icon_bomb_defused"
+const SCOREBOARD_MATERIAL_TITAN_DAMAGE = "../ui/menu/scoreboard/sb_icon_titan_damage"
+const MAX_NETWORKED_PLAYER_SCORE = 524287 // assault and defense score reach the clients as signed 20 bit numbers
 
 const SCOREBOARD_MATERIAL_PROMO = "../ui/menu/rank_icons/promo"
 

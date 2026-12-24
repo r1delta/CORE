@@ -2250,13 +2250,32 @@ function CompareDefense( a, b )
 	return 0
 }
 
+// Titan kills, then Titan damage (the defense score, see ModeScoresTitanDamage)
 function CompareLTS( a, b )
 {
 	local result = CompareTitanKills( a, b )
 	if ( result != 0 )
 		return result
 
+	result = CompareDefense( a, b )
+	if ( result != 0 )
+		return result
+
 	return CompareKills( a, b )
+}
+
+// The score (a point per Titan kill), then Titan damage, then the fewest deaths
+function CompareTitanFFA( a, b )
+{
+	local result = CompareAssaultScore( a, b )
+	if ( result != 0 )
+		return result
+
+	result = CompareDefense( a, b )
+	if ( result != 0 )
+		return result
+
+	return CompareFFA( a, b )
 }
 
 function CompareCP( a, b )
@@ -2473,8 +2492,12 @@ function ScoreboardCompareFuncForGamemode( gamemode )
 		case LAST_TITAN_STANDING:
 		case WINGMAN_LAST_TITAN_STANDING:
 		case TITAN_BRAWL:
+		case TITAN_BRAWL_AUTO:
 		case TURBO_TITAN_BRAWL:
 			return CompareLTS
+		case TITAN_FFA:
+		case TURBO_TITAN_FFA:
+			return CompareTitanFFA
 		case SCAVENGER:
 			return CompareScavenger
 		case EXFILTRATION:
