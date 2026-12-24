@@ -5,6 +5,12 @@ compactLayout <- false
 compactLayoutShown <- false
 eogTitleStockY <- null
 
+// The player list (ShowPlayerList)
+listEntries <- []
+listValueNames <- null
+listScroll <- 0
+listInputRegistered <- false
+
 header_default_color <- [155, 178, 194]
 header_highlight_color <- [204, 234, 255]
 data_default_color <- [155, 178, 194]
@@ -13,12 +19,18 @@ data_highlight_bg_color_friendly <- [0, 138, 166, 255]
 data_highlight_bg_color_enemy <- [156, 71, 6, 255]
 data_no_highlight_bg_color <- [0, 0, 0, 0]
 
-// R1Delta: up to STOCK_PLAYERS_PER_TEAM per team the stock panels WinningPlayer0..8 / LosingPlayer0..8 are used
-// unchanged. Above that the compact panels WinningPlayerCompact0..31 / LosingPlayerCompact0..31 (9-unit rows,
+// R1Delta: the stock panels WinningPlayer0..8 / LosingPlayer0..8 are used for up to STOCK_LAYOUT_MAX_TEAM players per
+// team; two teams of 9 do not fit above the bottom of the frame. Above that the compact panels WinningPlayerCompact0..31 / LosingPlayerCompact0..31 (9-unit rows,
 // CopyrightFont, teams side by side) are used.
 const MAX_PLAYERS_PER_TEAM = 32
 const STOCK_PLAYERS_PER_TEAM = 9
+const STOCK_LAYOUT_MAX_TEAM = 8
 const EOG_COMPACT_TITLE_Y = 100
+
+// The player list shows its rows in the first of the 18 stock panels: as many as fit above the bottom of the frame. A
+// longer list is scrolled through them.
+const PLAYER_LIST_ROWS = 16
+const PLAYER_LIST_WHEEL_ROWS = 3
 
 function main()
 {
@@ -77,6 +89,7 @@ function OnOpenEOG_Scoreboard()
 	ShowScoreboard()
 
 	EOGOpenGlobal()
+	RegisterPlayerListInput()
 
 	if ( compactLayout )
 		thread EOGScoreboard_ShowCompactRows()
@@ -123,6 +136,7 @@ function EOGScoreboard_ShowCompactRows()
 
 function OnCloseEOG_Scoreboard()
 {
+	DeregisterPlayerListInput()
 	thread EOGCloseGlobal()
 }
 
@@ -140,6 +154,8 @@ function ShowScoreboard()
 	local scores = {}
 	scores[ TEAM_IMC ] <- GetPersistentVar( "savedScoreboardData.scoreIMC" )
 	scores[ TEAM_MILITIA ] <- GetPersistentVar( "savedScoreboardData.scoreMCOR" )
+	local savedTeams = EOGGetSavedTeams()
+	local showList = savedTeams.len() > 0 || EOGSavedMatchListsEveryPlayer()
 	local winningTeam = friendlyTeam
 	if ( scores[ TEAM_IMC ] != scores[ TEAM_MILITIA ] )
 		winningTeam = scores[ TEAM_IMC ] > scores[ TEAM_MILITIA ] ? TEAM_IMC : TEAM_MILITIA
@@ -151,9 +167,9 @@ function ShowScoreboard()
 	Assert( numPlayers[ winningTeam ] > 0 || numPlayers[ losingTeam ] > 0 )
 
 	local maxTeamPlayers = GetPersistentVar( "savedScoreboardData.maxTeamPlayers" )
-	compactLayout = maxTeamPlayers > STOCK_PLAYERS_PER_TEAM
-		|| numPlayers[ winningTeam ] > STOCK_PLAYERS_PER_TEAM
-		|| numPlayers[ losingTeam ] > STOCK_PLAYERS_PER_TEAM
+	compactLayout = !showList && ( maxTeamPlayers > STOCK_LAYOUT_MAX_TEAM
+		|| numPlayers[ winningTeam ] > STOCK_LAYOUT_MAX_TEAM
+		|| numPlayers[ losingTeam ] > STOCK_LAYOUT_MAX_TEAM )
 	if ( compactLayout != compactLayoutShown )
 		SetEOGScoreboardLayout( compactLayout )
 
@@ -161,18 +177,10 @@ function ShowScoreboard()
 	// 			Game mode and map
 	//########################################
 
-	local storedMode = GetPersistentVar( "savedScoreboardData.gameMode" )
-	local storedModeString = "#HUD_UNKNOWN"
-
-	if ( storedMode != -1 )
-		storedModeString = PersistenceGetEnumItemNameForIndex( "gameModes", storedMode )
-	local ffaBased = storedModeString == FFA || storedModeString == GUN_GAME
-
-	local storedMap = GetPersistentVar( "savedScoreboardData.map" )
-	local storedMapString = "Dev map"
-
-	if ( storedMap != -1 )
-		storedMapString = PersistenceGetEnumItemNameForIndex( "maps", storedMap )
+	local storedModeString = EOGGetSavedGameMode()
+	local storedMapString = EOGGetSavedMap()
+	if ( storedMapString == null )
+		storedMapString = "Dev map"
 
 	local mapName
 	if ( GetPersistentVar( "savedScoreboardData.campaign" ) == true )
@@ -180,10 +188,8 @@ function ShowScoreboard()
 	else
 		mapName = GetMapDisplayName( storedMapString )
 
-	if ( storedMode != -1 )
-		GetElem( menu, "GametypeAndMap" ).SetText( "#VAR_DASH_VAR", GAMETYPE_TEXT[ storedModeString ], mapName )
-	else
-		GetElem( menu, "GametypeAndMap" ).SetText( "#VAR_DASH_VAR", storedModeString, mapName )
+	local modeName = storedModeString in GAMETYPE_TEXT ? GAMETYPE_TEXT[ storedModeString ] : "#HUD_UNKNOWN"
+	GetElem( menu, "GametypeAndMap" ).SetText( "#VAR_DASH_VAR", modeName, mapName )
 	//GetElem( menu, "GametypeDesc" ).SetText( GAMETYPE_DESC[ storedModeString ] )
 
 	//########################################
@@ -195,7 +201,7 @@ function ShowScoreboard()
 	local losingTeamLogo = GetElem( menu, teamInfoPrefix + "LosingTeamLogo" )
 	local winningTeamScore = GetElem( menu, teamInfoPrefix + "WinningTeamScore" )
 	local losingTeamScore = GetElem( menu, teamInfoPrefix + "LosingTeamScore" )
-	if ( ffaBased )
+	if ( showList )
 	{
 		winningTeamLogo.Hide()
 		losingTeamLogo.Hide()
@@ -244,7 +250,7 @@ function ShowScoreboard()
 		scoreboardValueNames.append( { var = "score_defense", highlight = true } )
 		scoreboardValueNames.append( { var = "score_assault", highlight = true } )
 	}
-	else if ( storedModeString == ATTRITION )
+	else if ( storedModeString == ATTRITION || storedModeString == FIRETEAM )
 	{
 		// added RIGHT to LEFT
 		ShowScoreboardColumn( 6, "deaths" )
@@ -359,7 +365,24 @@ function ShowScoreboard()
 		scoreboardValueNames.append( { var = "score_deaths", highlight = false } )
 		scoreboardValueNames.append( { var = "score_kills", highlight = true } )
 	}
-	else if ( storedModeString == TITAN_BRAWL )
+	else if ( storedModeString == GUN_GAME )
+	{
+		// added RIGHT to LEFT
+		ShowScoreboardColumn( 6, "assists" )
+		ShowScoreboardColumn( 5, "deaths" )
+		ShowScoreboardColumn( 4, "pilotKills", true )
+		ShowScoreboardColumn( 3, "score_generic", true )
+		ShowScoreboardColumn( 2, null )
+		ShowScoreboardColumn( 1, null )
+		ShowScoreboardColumn( 0, null )
+
+		scoreboardValueNames.append( { var = "score_assists", highlight = false } )
+		scoreboardValueNames.append( { var = "score_deaths", highlight = false } )
+		scoreboardValueNames.append( { var = "score_kills", highlight = true } )
+		scoreboardValueNames.append( { var = "score_assault", highlight = true } )
+	}
+	else if ( storedModeString == TITAN_BRAWL || storedModeString == TITAN_BRAWL_AUTO || storedModeString == TURBO_TITAN_BRAWL
+		|| storedModeString == TITAN_FFA || storedModeString == TURBO_TITAN_FFA )
 	{
 		// added RIGHT to LEFT
 		ShowScoreboardColumn( 6, "assists" )
@@ -412,6 +435,19 @@ function ShowScoreboard()
 	// 		  List each player info
 	//########################################
 
+	if ( showList )
+	{
+		ShowPlayerList( savedTeams, numPlayers[ TEAM_IMC ] + numPlayers[ TEAM_MILITIA ], maxTeamPlayers * 2, scoreboardValueNames )
+		return
+	}
+
+	HidePlayerList()
+
+	// The second team's rows are below all 9 rows of the first. Teams of 8 leave the 9th empty: move them up into it, or
+	// their last row is over the bottom of the frame.
+	local teamRows = max( maxTeamPlayers, max( numPlayers[ winningTeam ], numPlayers[ losingTeam ] ) )
+	SetLosingRowsOffset( teamRows == STOCK_LAYOUT_MAX_TEAM ? -10 : 2 )
+
 	local playerDataVars = {}
 	playerDataVars[ TEAM_IMC ] <- "playersIMC"
 	playerDataVars[ TEAM_MILITIA ] <- "playersMCOR"
@@ -420,7 +456,6 @@ function ShowScoreboard()
 	// rows past it have no saved data and stay empty slots.
 	local savedPlayersPerTeam = PersistenceGetArrayCount( "savedScoreboardData.playersIMC" )
 	local rowsPerTeam = compactLayout ? MAX_PLAYERS_PER_TEAM : STOCK_PLAYERS_PER_TEAM
-	local ffaSplit = min( rowsPerTeam, savedPlayersPerTeam )
 	local rowPanelName = compactLayout ? "PlayerCompact" : "Player"
 
 	// Winning team
@@ -431,32 +466,212 @@ function ShowScoreboard()
 	{
 		local panelName = "Winning" + rowPanelName + i
 		local buttonName = compactLayout ? null : "BtnWinningPlayer" + i
-		if ( ffaBased )
-			friendlyColor = playerIndex == i
 		if ( i >= maxTeamPlayers && i >= numPlayers[ winningTeam ] )
-			UpdatePlayerBar( panelName, buttonName, friendlyColor, i, null, null, false )	// Completely hide player slot
+			UpdatePlayerBar( panelName, buttonName, friendlyColor, false, i, null, null, false )	// Completely hide player slot
 		else if ( i < numPlayers[ winningTeam ] && i < savedPlayersPerTeam )
-			UpdatePlayerBar( panelName, buttonName, friendlyColor, i, playerDataVar, scoreboardValueNames )	// Show player info in slot
+			UpdatePlayerBar( panelName, buttonName, friendlyColor, friendlyColor && playerIndex == i, i, playerDataVar, scoreboardValueNames )	// Show player info in slot
 		else
-			UpdatePlayerBar( panelName, buttonName, friendlyColor, i )	// empty player slot
+			UpdatePlayerBar( panelName, buttonName, friendlyColor, false, i )	// empty player slot
 	}
 
-	// Losing team - for FFA this holds global ranks ffaSplit..(2 * ffaSplit - 1)
+	// Losing team
 	friendlyColor = friendlyTeam == losingTeam
 	playerDataVar = playerDataVars[ losingTeam ]
 	for ( local i = 0 ; i < rowsPerTeam ; i++ )
 	{
 		local panelName = "Losing" + rowPanelName + i
 		local buttonName = compactLayout ? null : "BtnLosingPlayer" + i
-		if ( ffaBased )
-			friendlyColor = playerIndex == i + ffaSplit
 		if ( i >= maxTeamPlayers && i >= numPlayers[ losingTeam ] )
-			UpdatePlayerBar( panelName, buttonName, friendlyColor, i, null, null, false )	// Completely hide player slot
+			UpdatePlayerBar( panelName, buttonName, friendlyColor, false, i, null, null, false )	// Completely hide player slot
 		else if ( i < numPlayers[ losingTeam ] && i < savedPlayersPerTeam )
-			UpdatePlayerBar( panelName, buttonName, friendlyColor, i, playerDataVar, scoreboardValueNames )	// Show player info in slot
+			UpdatePlayerBar( panelName, buttonName, friendlyColor, friendlyColor && playerIndex == i, i, playerDataVar, scoreboardValueNames )	// Show player info in slot
 		else
-			UpdatePlayerBar( panelName, buttonName, friendlyColor, i )	// empty player slot
+			UpdatePlayerBar( panelName, buttonName, friendlyColor, false, i )	// empty player slot
 	}
+}
+
+// The board of a match without two teams: every player in one list, or the teams of Fireteam and Wingman FFA one below the
+// other, each under a heading. savedTeams is empty for the former.
+function ShowPlayerList( savedTeams, numListed, maxPlayers, valueNames )
+{
+	listEntries = GetPlayerListEntries( savedTeams, numListed, maxPlayers, true )
+	if ( listEntries.len() > PLAYER_LIST_ROWS )
+		listEntries = GetPlayerListEntries( savedTeams, numListed, maxPlayers, false )
+	listValueNames = valueNames
+	listScroll = 0
+
+	// one block of rows, and none in the panels below the list
+	SetLosingRowsOffset( 0 )
+	for ( local i = PLAYER_LIST_ROWS; i < STOCK_PLAYERS_PER_TEAM * 2; i++ )
+	{
+		local rowName = GetPlayerListRowName( i )
+		UpdatePlayerBar( rowName, "Btn" + rowName, false, false, 0, null, null, false )
+	}
+
+	UpdatePlayerList()
+}
+
+function HidePlayerList()
+{
+	listEntries = []
+	listScroll = 0
+
+	for ( local i = 0; i < PLAYER_LIST_ROWS; i++ )
+		GetElem( menu, "PlayerListHeading" + i ).Hide()
+	GetElem( menu, "PlayerListScrollTrack" ).Hide()
+	GetElem( menu, "PlayerListScrollThumb" ).Hide()
+}
+
+// Distance of the stock panels' second block of rows from the first, in 480ths of the screen height
+function SetLosingRowsOffset( offset )
+{
+	GetElem( menu, "LosingPlayer0" ).SetPos( 0, (offset * menu.GetSize()[1] / 480.0).tointeger() )
+}
+
+function GetPlayerListRowName( row )
+{
+	return row < STOCK_PLAYERS_PER_TEAM ? "WinningPlayer" + row : "LosingPlayer" + ( row - STOCK_PLAYERS_PER_TEAM )
+}
+
+// The rows of the list, each { savedTeam, player, friendly }: a team's heading (savedTeam), a player by his index in the saved
+// order, or an empty slot (neither). withEmpty adds the empty slots, and the teams without a player.
+function GetPlayerListEntries( savedTeams, numListed, maxPlayers, withEmpty )
+{
+	local playerIndex = GetPersistentVar( "savedScoreboardData.playerIndex" )
+	local entries = []
+
+	if ( savedTeams.len() == 0 )
+	{
+		for ( local i = 0; i < numListed; i++ )
+			entries.append( { savedTeam = null, player = i, friendly = i == playerIndex } )
+		while ( withEmpty && entries.len() < min( maxPlayers, PLAYER_LIST_ROWS ) )
+			entries.append( { savedTeam = null, player = null, friendly = false } )
+		return entries
+	}
+
+	local teamSize = GetMultiTeamSize( EOGGetSavedGameMode() )
+	foreach ( savedTeam in savedTeams )
+	{
+		if ( savedTeam.numPlayers == 0 && !withEmpty )
+			continue
+
+		local friendly = playerIndex >= savedTeam.firstPlayer && playerIndex < savedTeam.firstPlayer + savedTeam.numPlayers
+		entries.append( { savedTeam = savedTeam, player = null, friendly = friendly } )
+		for ( local i = 0; i < savedTeam.numPlayers; i++ )
+			entries.append( { savedTeam = null, player = savedTeam.firstPlayer + i, friendly = friendly } )
+		for ( local i = savedTeam.numPlayers; withEmpty && i < teamSize; i++ )
+			entries.append( { savedTeam = null, player = null, friendly = friendly } )
+	}
+
+	return entries
+}
+
+// Fills the panels with the part of the list that is scrolled to
+function UpdatePlayerList()
+{
+	local playerIndex = GetPersistentVar( "savedScoreboardData.playerIndex" )
+	local numPlayersIMC = GetPersistentVar( "savedScoreboardData.numPlayersIMC" )
+	local gameMode = EOGGetSavedGameMode()
+
+	for ( local i = 0; i < PLAYER_LIST_ROWS; i++ )
+	{
+		local rowName = GetPlayerListRowName( i )
+		local entry = listScroll + i < listEntries.len() ? listEntries[ listScroll + i ] : null
+
+		local heading = GetElem( menu, "PlayerListHeading" + i )
+		if ( entry == null || entry.savedTeam != null )
+			UpdatePlayerBar( rowName, "Btn" + rowName, false, false, 0, null, null, false )
+		else if ( entry.player == null )
+			UpdatePlayerBar( rowName, "Btn" + rowName, entry.friendly, false, 0 )
+		else if ( entry.player < numPlayersIMC )
+			UpdatePlayerBar( rowName, "Btn" + rowName, entry.friendly, entry.player == playerIndex, entry.player, "playersIMC", listValueNames )
+		else
+			UpdatePlayerBar( rowName, "Btn" + rowName, entry.friendly, entry.player == playerIndex, entry.player - numPlayersIMC, "playersMCOR", listValueNames )
+
+		if ( entry == null || entry.savedTeam == null )
+		{
+			heading.Hide()
+			continue
+		}
+
+		heading.GetChild( "Logo" ).SetImage( GetMultiTeamLogo( entry.savedTeam.team, gameMode ) )
+		heading.GetChild( "TeamName" ).SetText( GetMultiTeamNameToken( entry.savedTeam.team, gameMode ) )
+		heading.GetChild( "Score" ).SetText( entry.savedTeam.score.tostring() )
+		heading.Show()
+	}
+
+	local track = GetElem( menu, "PlayerListScrollTrack" )
+	local thumb = GetElem( menu, "PlayerListScrollThumb" )
+	if ( listEntries.len() <= PLAYER_LIST_ROWS )
+	{
+		track.Hide()
+		thumb.Hide()
+		return
+	}
+
+	local trackHeight = track.GetHeight()
+	thumb.SetHeight( trackHeight * PLAYER_LIST_ROWS / listEntries.len() )
+	thumb.SetY( track.GetPos()[1] + trackHeight * listScroll / listEntries.len() )
+	track.Show()
+	thumb.Show()
+}
+
+function ScrollPlayerList( rows )
+{
+	local scroll = max( 0, min( listScroll + rows, listEntries.len() - PLAYER_LIST_ROWS ) )
+	if ( scroll == listScroll )
+		return
+
+	listScroll = scroll
+	UpdatePlayerList()
+}
+
+function PlayerList_WheelUp(...)
+{
+	ScrollPlayerList( -PLAYER_LIST_WHEEL_ROWS )
+}
+
+function PlayerList_WheelDown(...)
+{
+	ScrollPlayerList( PLAYER_LIST_WHEEL_ROWS )
+}
+
+function PlayerList_Up(...)
+{
+	ScrollPlayerList( -1 )
+}
+
+function PlayerList_Down(...)
+{
+	ScrollPlayerList( 1 )
+}
+
+function RegisterPlayerListInput()
+{
+	if ( listInputRegistered || listEntries.len() <= PLAYER_LIST_ROWS )
+		return
+
+	RegisterButtonPressedCallback( MOUSE_WHEEL_UP, PlayerList_WheelUp )
+	RegisterButtonPressedCallback( MOUSE_WHEEL_DOWN, PlayerList_WheelDown )
+	RegisterButtonPressedCallback( KEY_UP, PlayerList_Up )
+	RegisterButtonPressedCallback( KEY_DOWN, PlayerList_Down )
+	RegisterButtonPressedCallback( BUTTON_DPAD_UP, PlayerList_Up )
+	RegisterButtonPressedCallback( BUTTON_DPAD_DOWN, PlayerList_Down )
+	listInputRegistered = true
+}
+
+function DeregisterPlayerListInput()
+{
+	if ( !listInputRegistered )
+		return
+
+	DeregisterButtonPressedCallback( MOUSE_WHEEL_UP, PlayerList_WheelUp )
+	DeregisterButtonPressedCallback( MOUSE_WHEEL_DOWN, PlayerList_WheelDown )
+	DeregisterButtonPressedCallback( KEY_UP, PlayerList_Up )
+	DeregisterButtonPressedCallback( KEY_DOWN, PlayerList_Down )
+	DeregisterButtonPressedCallback( BUTTON_DPAD_UP, PlayerList_Up )
+	DeregisterButtonPressedCallback( BUTTON_DPAD_DOWN, PlayerList_Down )
+	listInputRegistered = false
 }
 
 function SetEOGScoreboardLayout( compact )
@@ -512,7 +727,7 @@ function SetEOGScoreboardLayout( compact )
 		title.SetY( eogTitleStockY )
 }
 
-function UpdatePlayerBar( panelName, buttonName, friendlyColor, index, teamVar = null, valueNames = null, visible = true )
+function UpdatePlayerBar( panelName, buttonName, friendlyColor, isLocalPlayer, index, teamVar = null, valueNames = null, visible = true )
 {
 	local panel = GetElem( menu, panelName )
 	Assert( panel != null )
@@ -548,19 +763,7 @@ function UpdatePlayerBar( panelName, buttonName, friendlyColor, index, teamVar =
 		nameLabel.SetText( playerName )
 		nameLabel.Show()
 
-		local isLocalPlayerRow = false
-		if ( friendlyColor )
-		{
-			// For FFA, friendlyColor already encodes exact per-row local-player check (including offset for second column)
-			local storedMode = GetPersistentVar( "savedScoreboardData.gameMode" )
-			local storedModeString = storedMode != -1 ? PersistenceGetEnumItemNameForIndex( "gameModes", storedMode ) : ""
-			local ffaBasedRow = storedModeString == FFA || storedModeString == GUN_GAME
-			if ( ffaBasedRow )
-				isLocalPlayerRow = true
-			else
-				isLocalPlayerRow = GetPersistentVar( "savedScoreboardData.playerIndex" ) == index
-		}
-		if ( isLocalPlayerRow )
+		if ( isLocalPlayer )
 			nameLabel.SetColor( LOCALPLAYER_NAME_COLOR[0], LOCALPLAYER_NAME_COLOR[1], LOCALPLAYER_NAME_COLOR[2] )
 		else
 			nameLabel.SetColor( 230, 230, 230 )

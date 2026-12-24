@@ -2030,6 +2030,16 @@ function InitPersistence()
 
     AddPersistenceKey("savedScoreboardData.gameMode", "int")
     AddPersistenceKey("savedScoreboardData.map", "int")
+    // The names of both, for the modes and maps without an index in "gameModes" and "maps" (EOGGetSavedGameMode). Those
+    // enums also size the stats, so a mode or map is not added to them just to be named here.
+    AddPersistenceKey("savedScoreboardData.gameModeName", "string")
+    AddPersistenceKey("savedScoreboardData.mapName", "string")
+    // Fireteam and Wingman FFA: the teams in the order of their standings, with how many of the saved players each has
+    AddPersistenceKey("savedScoreboardData.numTeams", "int")
+    AddPersistenceArray("savedScoreboardData.teams", 8)
+    AddPersistenceKey("savedScoreboardData.teams.team", "int")
+    AddPersistenceKey("savedScoreboardData.teams.score", "int")
+    AddPersistenceKey("savedScoreboardData.teams.numPlayers", "int")
     AddPersistenceKey("savedScoreboardData.playerTeam", "int")
     AddPersistenceKey("savedScoreboardData.playerIndex", "int")
     AddPersistenceKey("savedScoreboardData.maxTeamPlayers", "int")

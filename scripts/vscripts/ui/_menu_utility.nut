@@ -44,6 +44,10 @@ function main()
 	Globalize( EOGIsPrivateMatch )
 	Globalize( UpdateBurnCardDeckStatus )
 	Globalize( EOGOpenGlobal )
+	Globalize( EOGGetSavedGameMode )
+	Globalize( EOGGetSavedMap )
+	Globalize( EOGSavedMatchListsEveryPlayer )
+	Globalize( EOGGetSavedTeams )
 	Globalize( EOGCloseGlobal )
 	Globalize( RankedPlayAvailable )
 	Globalize( PulsateElem )
@@ -689,11 +693,68 @@ function EOGCoopHasData()
 	return true
 }
 
+// The game mode of the saved scoreboard, null if there is none. A mode without an index in "gameModes" is saved by name.
+function EOGGetSavedGameMode()
+{
+	return EOGGetSavedName( "gameModes", "savedScoreboardData.gameMode", "savedScoreboardData.gameModeName" )
+}
+
+// The map of the saved scoreboard, null if there is none. A map without an index in "maps" is saved by name.
+function EOGGetSavedMap()
+{
+	return EOGGetSavedName( "maps", "savedScoreboardData.map", "savedScoreboardData.mapName" )
+}
+
+function EOGGetSavedName( enumName, indexVar, nameVar )
+{
+	local index = GetPersistentVar( indexVar )
+	if ( index >= 0 )
+		return PersistenceGetEnumItemNameForIndex( enumName, index )
+
+	local name = GetPersistentVar( nameVar )
+	return name == "" ? null : name
+}
+
+// The saved scoreboard has no teams: it lists every player in one order (PopulateScoreboardData)
+function EOGSavedMatchListsEveryPlayer()
+{
+	switch ( EOGGetSavedGameMode() )
+	{
+		case FFA:
+		case GUN_GAME:
+		case BURN_CARD_ESCALATION:
+		case TITAN_FFA:
+		case TURBO_TITAN_FFA:
+		case SURVIVAL:
+			return true
+	}
+
+	return false
+}
+
+// The teams of a saved Fireteam or Wingman FFA match in the order of their standings, empty for other modes. The saved
+// players are listed team by team: a team's are the numPlayers from the index firstPlayer on.
+function EOGGetSavedTeams()
+{
+	local teams = []
+	local numTeams = GetPersistentVar( "savedScoreboardData.numTeams" )
+	local firstPlayer = 0
+	for ( local i = 0; i < numTeams; i++ )
+	{
+		local teamVar = "savedScoreboardData.teams[" + i + "]."
+		local numPlayers = GetPersistentVar( teamVar + "numPlayers" )
+		teams.append( { team = GetPersistentVar( teamVar + "team" ), score = GetPersistentVar( teamVar + "score" ), firstPlayer = firstPlayer, numPlayers = numPlayers } )
+		firstPlayer += numPlayers
+	}
+
+	return teams
+}
+
 function EOGScoreboardHasData()
 {
 	if ( GetPersistentVar( "savedScoreboardData.playerTeam" ) != TEAM_IMC && GetPersistentVar( "savedScoreboardData.playerTeam" ) != TEAM_MILITIA )
 		return false
-	if ( GetPersistentVar( "savedScoreboardData.map" ) < 0 )
+	if ( EOGGetSavedMap() == null )
 		return false
 	return ( GetPersistentVar( "savedScoreboardData.numPlayersIMC" ) > 0 || GetPersistentVar( "savedScoreboardData.numPlayersMCOR" ) > 0 )
 }
@@ -713,7 +774,7 @@ function EOGRankedHasData()
 
 function EOGPageEnabled( menu )
 {
-	local lastModeName = PersistenceGetEnumItemNameForIndex( "gameModes", GetPersistentVar( "savedScoreboardData.gameMode" ) )
+	local lastModeName = EOGGetSavedGameMode()
 	switch ( menu )
 	{
 		case GetMenu( "EOG_XP" ):
@@ -761,7 +822,7 @@ function GetEOGPages()
 	pages.append( GetMenu( "EOG_MapStars" ) )
 	pages.append( GetMenu( "EOG_Unlocks" ) )
 	pages.append( GetMenu( "EOG_Challenges" ) )
-	local lastGameMode = PersistenceGetEnumItemNameForIndex( "gameModes", GetPersistentVar( "savedScoreboardData.gameMode" ) )
+	local lastGameMode = EOGGetSavedGameMode()
 	if ( COOPERATIVE == lastGameMode )
 	{
 		pages.append( GetMenu( "EOG_Coop" ) )

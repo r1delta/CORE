@@ -590,49 +590,134 @@ function GetNumTeamPlayers()
 		return max( 6, GetCurrentPlaylistVar( "max players", 12 ).tointeger() / 2.0 )
 }
 
+// The players of a match whose saved scoreboard is one list instead of the two sides IMC and Militia: free for all and
+// Survival in one order, Fireteam and Wingman FFA team by team in the order of the standings. null for a match of two sides.
+// teams: { team, score, numPlayers } of the latter two, for their headings.
+function GetScoreboardPlayerList()
+{
+    local compareFunc = GetScoreboardCompareFunc()
+
+    if ( IsFFABased() || GAMETYPE == SURVIVAL )
+        return { players = GetSortedPlayers( compareFunc, null ), teams = [] }
+
+    if ( !IsMultiTeamMode() )
+        return null
+
+    local list = { players = [], teams = [] }
+    foreach ( team in GetMultiTeams() )
+        list.teams.append( { team = team, score = GameRules.GetTeamScore( team ), numPlayers = 0 } )
+
+    list.teams.sort( function( a, b )
+    {
+        if ( a.score != b.score )
+            return b.score - a.score
+        return a.team - b.team
+    } )
+
+    foreach ( entry in list.teams )
+    {
+        local teamPlayers = GetSortedPlayers( compareFunc, entry.team )
+        entry.numPlayers = teamPlayers.len()
+        list.players.extend( teamPlayers )
+    }
+
+    return list
+}
+
+// Writes the first maxRows of the players to one side of the player's saved scoreboard ("playersIMC", "playersMCOR")
+function SaveScoreboardRows( player, side, players, maxRows )
+{
+    local numRows = min( players.len(), maxRows )
+    for ( local i = 0; i < numRows; i++ )
+    {
+        local p = players[i]
+        local row = "savedScoreboardData." + side + "[" + i + "]."
+        player.SetPersistentVar(row + "name", p.GetPlayerName())
+        player.SetPersistentVar(row + "xuid", "0")
+        player.SetPersistentVar(row + "level", p.GetLevel())
+        player.SetPersistentVar(row + "gen", p.GetGen())
+        player.SetPersistentVar(row + "score_assault", p.GetAssaultScore())
+        player.SetPersistentVar(row + "score_defense", p.GetDefenseScore())
+        player.SetPersistentVar(row + "score_kills", UpdateKills(p))
+        player.SetPersistentVar(row + "score_deaths", UpdateDeaths(p))
+        player.SetPersistentVar(row + "score_titanKills", UpdateTitanKills(p))
+        player.SetPersistentVar(row + "score_npcKills", UpdateNPCKills(p))
+        player.SetPersistentVar(row + "score_assists", UpdateAssists(p))
+        player.SetPersistentVar(row + "playingRanked", PlayerPlayingRanked( p ))
+        player.SetPersistentVar(row + "rank", Ranked_GetScoreboardRank( p ))
+        player.SetPersistentVar(row + "matchPerformance", Ranked_GetMatchPerformance( p ))
+    }
+}
+
+function GetIndexOfPlayer( players, player )
+{
+    foreach ( index, other in players )
+    {
+        if ( other == player )
+            return index
+    }
+
+    return 0
+}
+
 function PopulateScoreboardData()
 {
-    // Rows saved per team. 9 for the stock 9-row end-of-game scoreboard; with more than 9 players per team the
-    // compact layout (menu_eog_scoreboard.nut) shows up to 32, limited by the array size in _pdef.nut.
-    local rowsPerTeam = GetNumTeamPlayers() > 9 ? 32 : 9
-    rowsPerTeam = min(rowsPerTeam, PersistenceGetArrayCount("savedScoreboardData.playersIMC"))
+    // Rows saved per side, limited by the array size in _pdef.nut
+    local rowsPerSide = PersistenceGetArrayCount("savedScoreboardData.playersIMC")
+
+    local list = GetScoreboardPlayerList()
+    local sides = {}
+    if ( list != null )
+    {
+        // a list fills the IMC side and goes on on the Militia side
+        local split = min( list.players.len(), rowsPerSide )
+        sides[TEAM_IMC] <- list.players.slice( 0, split )
+        sides[TEAM_MILITIA] <- list.players.slice( split )
+    }
+    else
+    {
+        foreach ( team in [ TEAM_IMC, TEAM_MILITIA ] )
+            sides[team] <- GetSortedPlayers( GetScoreboardCompareFunc(), team )
+    }
+
+    // -1 for a mode or map without an index: the UI names it by gameModeName and mapName
+    local enumModeIndex = -1
+    local enumMapIndex = -1
+    try
+    {
+        enumModeIndex = PersistenceGetEnumIndexForItemName("gameModes", GAMETYPE)
+        enumMapIndex = PersistenceGetEnumIndexForItemName("maps", GetMapName())
+    }
+    catch(ex) {}
 
     foreach (player in GetPlayerArray())
     {
-        local myTeam = player.GetTeam()
-
-        // The saved scoreboard has two sides. In Fireteam and Wingman FFA each player gets his own team on the IMC side
-        // and the best of the other teams on the Militia side.
-        local imcTeam = TEAM_IMC
-        local mcorTeam = TEAM_MILITIA
-        if ( IsMultiTeamMode() )
-        {
-            imcTeam = myTeam
-            mcorTeam = MultiTeam_GetBestOtherTeam( myTeam )
-            myTeam = TEAM_IMC
-        }
-
-        // Get enum indices for game mode and map
-        local enumModeIndex = 0
-        local enumMapIndex = 0
-        try
-        {
-            enumModeIndex = PersistenceGetEnumIndexForItemName("gameModes", GAMETYPE)
-            enumMapIndex = PersistenceGetEnumIndexForItemName("maps", GetMapName())
-        }
-        catch(ex) {}
+        // the player of a list is on none of the two sides; the IMC stands for his team
+        local myTeam = list != null ? TEAM_IMC : player.GetTeam()
 
         // Set basic match info
         player.SetPersistentVar("savedScoreboardData.gameMode", enumModeIndex)
         player.SetPersistentVar("savedScoreboardData.map", enumMapIndex)
+        player.SetPersistentVar("savedScoreboardData.gameModeName", GAMETYPE)
+        player.SetPersistentVar("savedScoreboardData.mapName", GetMapName())
         player.SetPersistentVar("savedScoreboardData.playerTeam", myTeam)
-        player.SetPersistentVar("savedScoreboardData.maxTeamPlayers", GetNumTeamPlayers())
+        player.SetPersistentVar("savedScoreboardData.playerIndex", GetIndexOfPlayer( list != null ? list.players : sides[myTeam], player ))
+        player.SetPersistentVar("savedScoreboardData.maxTeamPlayers", ceil(GetNumTeamPlayers()).tointeger())
 
         // Team scores and counts
-        player.SetPersistentVar("savedScoreboardData.scoreIMC", GameRules.GetTeamScore(imcTeam))
-        player.SetPersistentVar("savedScoreboardData.scoreMCOR", GameRules.GetTeamScore(mcorTeam))
-        player.SetPersistentVar("savedScoreboardData.numPlayersIMC", GetTeamPlayerCount(imcTeam))
-        player.SetPersistentVar("savedScoreboardData.numPlayersMCOR", GetTeamPlayerCount(mcorTeam))
+        player.SetPersistentVar("savedScoreboardData.scoreIMC", GameRules.GetTeamScore(TEAM_IMC))
+        player.SetPersistentVar("savedScoreboardData.scoreMCOR", GameRules.GetTeamScore(TEAM_MILITIA))
+        player.SetPersistentVar("savedScoreboardData.numPlayersIMC", min( sides[TEAM_IMC].len(), rowsPerSide ))
+        player.SetPersistentVar("savedScoreboardData.numPlayersMCOR", min( sides[TEAM_MILITIA].len(), rowsPerSide ))
+
+        local teams = list != null ? list.teams : []
+        player.SetPersistentVar("savedScoreboardData.numTeams", teams.len())
+        foreach ( i, entry in teams )
+        {
+            player.SetPersistentVar("savedScoreboardData.teams[" + i + "].team", entry.team)
+            player.SetPersistentVar("savedScoreboardData.teams[" + i + "].score", entry.score)
+            player.SetPersistentVar("savedScoreboardData.teams[" + i + "].numPlayers", entry.numPlayers)
+        }
 
         // Match type info
         player.SetPersistentVar("savedScoreboardData.privateMatch", IsPrivateMatch())
@@ -640,106 +725,8 @@ function PopulateScoreboardData()
         player.SetPersistentVar("savedScoreboardData.ranked", Ranked_PlayedMatch( player ))
         player.SetPersistentVar("savedScoreboardData.hadMatchLossProtection", player.s.hasMatchLossProtection)
 
-        if ( IsFFABased() )
-        {
-            local sorted = GetSortedPlayers(GetScoreboardCompareFunc(player), null)
-            local rank = 0
-            for ( local r = 0; r < sorted.len(); r++ )
-                if ( sorted[r] == player ) { rank = r; break; }
-            player.SetPersistentVar("savedScoreboardData.playerIndex", rank)
-
-            local numIMC = min(sorted.len(), rowsPerTeam)
-            local numMCOR = sorted.len() > rowsPerTeam ? min(sorted.len() - rowsPerTeam, rowsPerTeam) : 0
-            player.SetPersistentVar("savedScoreboardData.numPlayersIMC", numIMC)
-            player.SetPersistentVar("savedScoreboardData.numPlayersMCOR", numMCOR)
-
-            for (local i = 0; i < rowsPerTeam; i++)
-            {
-                if ( i < numIMC )
-                {
-                    local p = sorted[i]
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].name", p.GetPlayerName())
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].xuid", "0")
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].level", p.GetLevel())
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].gen", p.GetGen())
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_assault", p.GetAssaultScore())
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_defense", p.GetDefenseScore())
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_kills", UpdateKills(p))
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_deaths", UpdateDeaths(p))
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_titanKills", UpdateTitanKills(p))
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_npcKills", UpdateNPCKills(p))
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_assists", UpdateAssists(p))
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].playingRanked", PlayerPlayingRanked( p ))
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].rank", Ranked_GetScoreboardRank( p ))
-                    player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].matchPerformance", Ranked_GetMatchPerformance( p ))
-                }
-                if ( i < numMCOR )
-                {
-                    local q = sorted[i + rowsPerTeam]
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].name", q.GetPlayerName())
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].xuid", "0")
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].level", q.GetLevel())
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].gen", q.GetGen())
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_assault", q.GetAssaultScore())
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_defense", q.GetDefenseScore())
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_kills", UpdateKills(q))
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_deaths", UpdateDeaths(q))
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_titanKills", UpdateTitanKills(q))
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_npcKills", UpdateNPCKills(q))
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_assists", UpdateAssists(q))
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].playingRanked", PlayerPlayingRanked( q ))
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].rank", Ranked_GetScoreboardRank( q ))
-                    player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].matchPerformance", Ranked_GetMatchPerformance( q ))
-                }
-            }
-        }
-        else
-        {
-            local imcPlayers = GetSortedPlayers(GetScoreboardCompareFunc(player), imcTeam)
-            local mcorPlayers = GetSortedPlayers(GetScoreboardCompareFunc(player), mcorTeam)
-            local teamPlayers = myTeam == TEAM_IMC ? imcPlayers : mcorPlayers
-            local teamRank = 0
-            for ( local r = 0; r < teamPlayers.len(); r++ )
-                if ( teamPlayers[r] == player ) { teamRank = r; break; }
-            player.SetPersistentVar("savedScoreboardData.playerIndex", teamRank)
-
-            for (local i = 0; i < min(imcPlayers.len(), rowsPerTeam); i++)
-            {
-                local imcPlayer = imcPlayers[i]
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].name", imcPlayer.GetPlayerName())
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].xuid", "0")
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].level", imcPlayer.GetLevel())
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].gen", imcPlayer.GetGen())
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_assault", imcPlayer.GetAssaultScore())
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_defense", imcPlayer.GetDefenseScore())
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_kills", UpdateKills(imcPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_deaths", UpdateDeaths(imcPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_titanKills", UpdateTitanKills(imcPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_npcKills", UpdateNPCKills(imcPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].score_assists", UpdateAssists(imcPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].playingRanked", PlayerPlayingRanked( imcPlayer ))
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].rank", Ranked_GetScoreboardRank( imcPlayer ))
-                player.SetPersistentVar("savedScoreboardData.playersIMC[" + i + "].matchPerformance", Ranked_GetMatchPerformance( imcPlayer ))
-            }
-            for (local i = 0; i < min(mcorPlayers.len(), rowsPerTeam); i++)
-            {
-                local mcorPlayer = mcorPlayers[i]
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].name", mcorPlayer.GetPlayerName())
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].xuid", "0")
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].level", mcorPlayer.GetLevel())
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].gen", mcorPlayer.GetGen())
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_assault", mcorPlayer.GetAssaultScore())
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_defense", mcorPlayer.GetDefenseScore())
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_kills", UpdateKills(mcorPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_deaths", UpdateDeaths(mcorPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_titanKills", UpdateTitanKills(mcorPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_npcKills", UpdateNPCKills(mcorPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].score_assists", UpdateAssists(mcorPlayer))
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].playingRanked", PlayerPlayingRanked( mcorPlayer ))
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].rank", Ranked_GetScoreboardRank( mcorPlayer ))
-                player.SetPersistentVar("savedScoreboardData.playersMCOR[" + i + "].matchPerformance", Ranked_GetMatchPerformance( mcorPlayer ))
-            }
-        }
+        SaveScoreboardRows( player, "playersIMC", sides[TEAM_IMC], rowsPerSide )
+        SaveScoreboardRows( player, "playersMCOR", sides[TEAM_MILITIA], rowsPerSide )
     }
 }
 Globalize(PopulateScoreboardData)
