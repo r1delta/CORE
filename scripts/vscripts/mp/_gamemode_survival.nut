@@ -1,17 +1,18 @@
 // Survival, from Titanfall Online. Teams of survivors (TEAM_SURVIVAL0 and up, survival_team_size players each: two in the
 // survival playlist, three in survival_trios) fight each other and the Spectre team (TEAM_SPECTRE): AI Spectres, AI Titans and
-// the players of every team that was wiped out. A survivor has one spare life; after that he respawns riff_respawn_delay seconds
-// later as long as a teammate is alive, and the team joins the Spectre team once all of them are dead at the same time. Kills
+// the players of every team that was wiped out. A survivor team shares its respawn tokens: a survivor who dies while his team
+// has one spends it and respawns right after the kill replay. Without one he sits out the respawn timer (Survival_GetRespawnDelay)
+// as long as a teammate is alive, and the team joins the Spectre team once all of them are dead at the same time. Kills
 // give the team XP, team levels give max health, health regen and a skill point,
 // and skill points buy the skills of _survival_skill_tree.nut. Loot on the ground (mp/_gamemode_survival_item) gives weapons,
-// their sights and mods, and lives.
+// their sights and mods, and respawn tokens, until the closing ring is the last circle.
 // An evac dropship (mp/_evac_survival) ends the match: the survivors on board win, or the Spectre team if nobody gets away.
 
 level.playerTeam	<- {}		// entity index -> team the player last spawned on
 level.wallrun 		<- {}		// player index -> wall run unlocked
 level.doublejump	<- {}		// player index -> double jump unlocked
 level.hacking 		<- {}		// player index -> hacking unlocked
-level.PlayerDatas	<- {}		// player index -> lives, skill points, learned skills and what they give, see InitPlayerDatas
+level.PlayerDatas	<- {}		// player index -> skill points, learned skills and what they give, see InitPlayerDatas
 level.TeamLevelPoint <- [6, 8, 8, 10, 10, 12, 12, 16, 16, 20, 20, 99999]	// team XP needed to leave each team level
 level.SkillTreeTable <- GetSurvivalSkillTree()
 level.SpectreModel <- IMC_SPECTRE_MODEL		// model of the Spectre team's AI Spectres, read by mp/_ai_soldiers
@@ -41,7 +42,9 @@ const SURVIVAL_SKILL_POINT_PLAYER = 0				// skill points for killing a player
 const SURVIVAL_SKILL_POINT_LEVEL_UP = 1				// skill points for a team level
 const SURVIVAL_SKILL_POINT_INIT = 0					// skill points at the start
 
-const SURVIVAL_INIT_LIFE = 1
+const SURVIVAL_RESPAWN_TOKENS_PER_PLAYER = 1		// a survivor team starts with this many respawn tokens for each player it has room for
+const SURVIVAL_RESPAWN_DELAY_DEFAULT = 30			// the respawn timer of a playlist without riff_respawn_delay (private_match)
+const SURVIVAL_RESPAWN_WAIT_FOREVER = 99999			// a player of the last team to die does not respawn
 
 const SURVIVAL_HEALTH_REGEN = 2						// health regen rate of a team at level 0
 
@@ -81,7 +84,6 @@ function main()
 	PrecacheModel( MILITIA_SPECTRE_MODEL )
 	SurvivalItem_Precache()
 
-	InitTeamData()
 	AddCallback_PlayerOrNPCKilled( Survival_OnPlayerOrNPCKilled )
 	AddCallback_OnPlayerKilled( PlayerOnDeath )
 	AddCallback_OnPlayerRespawned( PlayerOnRespawn )
@@ -110,6 +112,12 @@ function main()
 	// Never leave it on.
 	level.survivalCheatOn <- false
 
+	// set once the first survivor team is wiped out (PlayerOnDeath), read by Survival_PickTeam
+	level.survivalTeamWipedOut <- false
+
+	// UID -> Time() before which a survivor who left while sitting out the respawn timer does not respawn, should he come back
+	level.survivalRespawnTimeOfLeavers <- {}
+
 	local maxPlayers = GetCurrentPlaylistVarInt( "max_players", 16 )
 
 	for ( local i = 0; i <= maxPlayers; i++ )
@@ -120,6 +128,9 @@ function main()
 	level.survivalTeamSize <- max( 1, min( GetCurrentPlaylistVarInt( "survival_team_size", SURVIVAL_TEAM_SIZE_DEFAULT ), SURVIVAL_TEAM_SIZE_MAX ) )
 	local teamsNeeded = ( maxPlayers + level.survivalTeamSize - 1 ) / level.survivalTeamSize
 	level.survivalLastTeam <- min( TEAM_SURVIVAL0 + max( 1, teamsNeeded ) - 1, TEAM_SURVIVAL_LAST )
+
+	// the team levels and respawn tokens, which start from the team size
+	InitTeamData()
 
 	// no AI for the IMC and the Militia
 	Disable_MILITIA()
@@ -563,6 +574,9 @@ function PlayerOnRespawn( player )
 {
 	InitPlayerDatas( player )
 
+	level.PlayerDatas[player.GetPlayerIndex()].RespawnPending = false
+	Survival_SetRespawnTime( player, 0 )
+
 	if ( IsPilot( player ) )
 	{
 		local ThisTeam = player.GetTeam()
@@ -620,15 +634,7 @@ function PlayerOnRespawn( player )
 				thread OpenSkillMenuOutOfDropPod( player )
 			}
 
-			// the HUD of each teammate stops counting down to this player's respawn
-			local TeamPlayers = GetPlayerArrayOfTeam( ThisTeam )
-			foreach ( p in TeamPlayers )
-			{
-				if ( player == p )
-					continue
-
-				Remote.CallFunction_NonReplay( p, "ServerCallback_FriendlyPlayerRespawned", player.GetEncodedEHandle() )
-			}
+			SendRespawnTokens( player )
 
 			if ( level.survivalCheatOn )
 			{
@@ -669,49 +675,21 @@ function OpenSkillMenuOutOfDropPod( player )
 	Remote.CallFunction_UI( player, "ServerCallback_SurvivalOpenSkillMenu", 0 )
 }
 
-// true while a player can still play as a survivor: he has a life left or he is alive on a survivor team
+// true while a player can still play as a survivor: he is alive on a survivor team, or dead on one and due to respawn (a
+// respawn token he spent, or the respawn timer while a teammate is alive)
 function IsSurvivor()
 {
-	local playerArray = GetPlayerArray()
-	foreach ( player in playerArray )
+	foreach ( player in GetPlayerArray() )
 	{
-		local Playerindex = player.GetPlayerIndex()
-		if ( Playerindex in level.PlayerDatas && level.PlayerDatas[Playerindex].LifePoint >= 0 )
-		{
+		if ( !IsSurvivalTeam( player.GetTeam() ) )
+			continue
+
+		if ( IsAlive( player ) )
 			return true
-		}
 
-		if ( IsAlive( player ) == false )
-			continue
-
-		if ( player.GetTeam() == TEAM_SPECTRE )
-			continue
-
-		return true
-	}
-
-	return false
-}
-
-// IsSurvivor for the team lives (level.TeamLifePoint), the rule Titanfall Online did not use in the end
-function IsSurvivorTeam()
-{
-	local playerArray = GetPlayerArray()
-	foreach ( player in playerArray )
-	{
-		local ThisTeam = player.GetTeam()
-		if ( ThisTeam in level.TeamLifePoint && level.TeamLifePoint[ThisTeam] >= 0 )
-		{
+		local PlayerIndex = player.GetPlayerIndex()
+		if ( PlayerIndex in level.PlayerDatas && level.PlayerDatas[PlayerIndex].RespawnPending )
 			return true
-		}
-
-		if ( IsAlive( player ) == false )
-			continue
-
-		if ( player.GetTeam() == TEAM_SPECTRE )
-			continue
-
-		return true
 	}
 
 	return false
@@ -792,7 +770,89 @@ function TrySurvivalModeAnnouncement( player )
 
 function WaitRespawnForever( player )
 {
-	player.s.postDeathThreadStartTime = Time() + 99999
+	level.PlayerDatas[player.GetPlayerIndex()].RespawnPending = false
+	Survival_SetRespawnTime( player, 0 )
+	player.s.postDeathThreadStartTime = Time() + SURVIVAL_RESPAWN_WAIT_FOREVER
+	player.s.respawnNotBeforeTime = Time() + SURVIVAL_RESPAWN_WAIT_FOREVER
+}
+
+// Seconds a survivor without a respawn token sits out: the playlist's riff_respawn_delay, SURVIVAL_RESPAWN_DELAY_DEFAULT
+// on a playlist that does not set it. (The base game's own check of riff_respawn_delay in PlayerShouldObserve is a no-op
+// there, which let everyone respawn at once.)
+function Survival_GetRespawnDelay()
+{
+	return GetCurrentPlaylistVarInt( "riff_respawn_delay", SURVIVAL_RESPAWN_DELAY_DEFAULT )
+}
+
+// The player respawns right after the kill replay: past the base game's riff_respawn_delay, and past Survival's own timer
+function Survival_RespawnAfterKillReplay( player )
+{
+	player.s.postDeathThreadStartTime = Time() - GetCurrentPlaylistVarInt( "riff_respawn_delay", 0 )
+	player.s.respawnNotBeforeTime = 0
+	Survival_SetRespawnTime( player, 0 )
+}
+
+// The Time() the dead player respawns when the respawn timer is up, 0 while he does not sit it out. His HUD and his
+// teammates' show it (player.nv.survivalRespawnTime, client/cl_gamemode_survival_hud.nut).
+function Survival_SetRespawnTime( player, respawnTime )
+{
+	if ( player.nv.survivalRespawnTime != respawnTime )
+		player.nv.survivalRespawnTime = respawnTime
+}
+
+// True for a dead survivor who spent a respawn token and respawns after his kill replay
+function Survival_IsRespawningWithToken( player )
+{
+	local PlayerIndex = player.GetPlayerIndex()
+	return !IsAlive( player ) && PlayerIndex in level.PlayerDatas && level.PlayerDatas[PlayerIndex].RespawnPending && player.nv.survivalRespawnTime == 0
+}
+
+// The dead survivor spends a respawn token of his team and respawns right after the kill replay
+function Survival_SpendRespawnToken( player )
+{
+	local team = player.GetTeam()
+	level.survivalRespawnTokens[team]--
+	level.PlayerDatas[player.GetPlayerIndex()].RespawnPending = true
+	Survival_RespawnAfterKillReplay( player )
+	SendTeamRespawnTokens( team )
+	printt( "Survival: " + player.GetPlayerName() + " spent a respawn token, " + level.survivalRespawnTokens[team] + " left for team " + team )
+}
+
+// The dead survivor sits out the respawn timer
+function Survival_StartRespawnTimer( player )
+{
+	local respawnTime = Time() + Survival_GetRespawnDelay()
+	level.PlayerDatas[player.GetPlayerIndex()].RespawnPending = true
+	player.s.postDeathThreadStartTime = Time() - GetCurrentPlaylistVarInt( "riff_respawn_delay", 0 )
+	player.s.respawnNotBeforeTime = respawnTime
+	Survival_SetRespawnTime( player, respawnTime )
+}
+
+// A respawn token for the team spends itself at once on a dead teammate who sits out the respawn timer, the one who has the
+// longest left first; the team keeps it otherwise
+function Survival_SpendTokensOnWaitingPlayers( team )
+{
+	for ( ;; )
+	{
+		if ( level.survivalRespawnTokens[team] <= 0 )
+			return
+
+		local waiting = null
+		foreach ( p in GetPlayerArrayOfTeam( team ) )
+		{
+			if ( IsAlive( p ) || p.nv.survivalRespawnTime <= Time() )
+				continue
+
+			if ( waiting == null || p.nv.survivalRespawnTime > waiting.nv.survivalRespawnTime )
+				waiting = p
+		}
+
+		if ( waiting == null )
+			return
+
+		Survival_SpendRespawnToken( waiting )
+		Remote.CallFunction_NonReplay( waiting, "ServerCallback_Announcement", GetStringID( "#SURVIVAL_REVIVAL_BY_FRIEDLY" ), 0 )
+	}
 }
 
 // Tells every player not on the wiped out team how many survivor teams are left
@@ -821,8 +881,9 @@ function NotifyTeamWipeout( WipeoutTeam )
 	}
 }
 
-// Decides when and as what the dead player respawns. player.s.postDeathThreadStartTime is the time PlayerShouldObserve
-// counts riff_respawn_delay from: moving it that far into the past respawns the player right after the kill replay.
+// Decides when and as what the dead player respawns (PlayerShouldObserve): right after the kill replay with a respawn token
+// of his team, when the respawn timer is up without one while a teammate is alive, and as a Spectre once his whole team is
+// dead.
 function PlayerOnDeath( player, damageInfo )
 {
 	// the result is counted from the teams, so nobody changes team once the match is decided
@@ -836,35 +897,43 @@ function PlayerOnDeath( player, damageInfo )
 	print_digm( player.GetPlayerName() + " SourceId = " + damageInfo.GetDamageSourceIdentifier() + " Team = " + player.GetTeam() )
 	print_digm( " IsTitanBuildStarted = " + player.IsTitanBuildStarted() + " IsTitanReady = " + player.IsTitanReady() + " TitanRespawnTime = " + player.GetTitanRespawnTime() )
 	local currentTeam = player.GetTeam()
-	local ShouldChangeTeam = true
-	local respawn_delay = GetCurrentPlaylistVarInt( "riff_respawn_delay", 0 )
 
-	if ( currentTeam != TEAM_SPECTRE )
+	if ( IsSurvivalTeam( currentTeam ) )
 	{
-		if ( IsLifePoint( player ) )
+		local ShouldChangeTeam = false
+		if ( level.survivalRespawnTokens[currentTeam] > 0 )
 		{
-			// a life left: respawn at once
-			player.s.postDeathThreadStartTime = Time() - respawn_delay
-			ShouldChangeTeam = false
+			Survival_SpendRespawnToken( player )
 		}
 		else
 		{
-			// no life left: respawn after riff_respawn_delay if a teammate is alive
-			local TeamPlayers = GetPlayerArrayOfTeam( currentTeam )
-			foreach ( p in TeamPlayers )
+			// a teammate who spent a respawn token is back after his kill replay
+			local teammateAlive = false
+			foreach ( p in GetPlayerArrayOfTeam( currentTeam ) )
 			{
 				if ( p == player )
 					continue
 
-				if ( IsAlive( p ) )
+				if ( IsAlive( p ) || Survival_IsRespawningWithToken( p ) )
+					teammateAlive = true
+			}
+
+			if ( teammateAlive )
+			{
+				Survival_StartRespawnTimer( player )
+			}
+			else
+			{
+				// the whole team is dead: the teammates who sat out the respawn timer do not respawn as survivors either
+				ShouldChangeTeam = true
+				foreach ( p in GetPlayerArrayOfTeam( currentTeam ) )
 				{
-					ShouldChangeTeam = false
-					player.s.postDeathThreadStartTime = Time()
+					if ( p.GetPlayerIndex() in level.PlayerDatas )
+						level.PlayerDatas[p.GetPlayerIndex()].RespawnPending = false
+					Survival_SetRespawnTime( p, 0 )
 				}
 			}
 		}
-
-		IncreaseLifePoint( player, -1 )
 
 		// the last team to die stays dead and loses, see CheckGameResult
 		if ( !IsSurvivor() )
@@ -879,6 +948,8 @@ function PlayerOnDeath( player, damageInfo )
 
 		if ( ShouldChangeTeam )
 		{
+			// from now on a player who connects gets no team of his own (Survival_PickTeam)
+			level.survivalTeamWipedOut = true
 			NotifyTeamWipeout( currentTeam )
 
 			local TeamPlayers = GetPlayerArrayOfTeam( currentTeam )
@@ -892,7 +963,7 @@ function PlayerOnDeath( player, damageInfo )
 	{
 		player.SetWeaponDrop( false )
 		// the Spectre team respawns right after the kill replay
-		player.s.postDeathThreadStartTime = Time() - respawn_delay
+		Survival_RespawnAfterKillReplay( player )
 	}
 }
 
@@ -916,11 +987,10 @@ function ChangeToSpectreTeam( player )
 
 	player.SetTeam( TEAM_SPECTRE )
 
-	// a Spectre has no lives. (A teammate who died with a life left and was still in his kill replay kept it in Titanfall
+	// a Spectre is no survivor. (A teammate who died with a life left and was still in his kill replay kept it in Titanfall
 	// Online and counted as a survivor for the rest of the match.)
-	local PlayerIndex = player.GetPlayerIndex()
-	if ( level.PlayerDatas[PlayerIndex].LifePoint > -1 )
-		level.PlayerDatas[PlayerIndex].LifePoint = -1
+	level.PlayerDatas[player.GetPlayerIndex()].RespawnPending = false
+	Survival_SetRespawnTime( player, 0 )
 
 	// the objective of the Spectre team, if the evac is on
 	ClearPlayerActiveObjective( player )
@@ -947,54 +1017,28 @@ function ChangeToSpectreTeam( player )
 	// with no survivor team left the match is over, so there is no respawn
 	if ( findSurvivalTeam )
 	{
-		local respawn_delay = GetCurrentPlaylistVarInt( "riff_respawn_delay", 0 )
-		player.s.postDeathThreadStartTime = Time() - respawn_delay
+		Survival_RespawnAfterKillReplay( player )
 		print_digm( "ChangeDeathTime " + player.GetPlayerName() + " postDeathThreadStartTime = " + player.s.postDeathThreadStartTime )
 	}
 }
 
-// Puts the player on a survivor team with room: teams of level.survivalTeamSize are filled in order, from TEAM_SURVIVAL0 to
-// level.survivalLastTeam, in the order players connect. A player already on a full survivor team stays on it, and one on a
-// survivor team that is not full stays on it when no other team has room.
-// When every team used is full (a max_players above what 26 teams hold), the player joins the Spectre team, as a survivor out
-// of lives does: he plays the rest of the match as a Spectre. He is never left on the IMC or the Militia, which have no place in
-// this mode, and is not kicked, so he can play.
+// The team a connecting player joins (Survival_PickTeam): a survivor team with room, a team of his own until the first team is
+// wiped out, and the Spectre team after that, where he plays the rest of the match as a Spectre, as a survivor whose team was
+// wiped out does. He is never left on the IMC or the Militia, which have no place in this mode, and is not kicked, so he can
+// play. A survivor who left while he sat out the respawn timer sits out what was left of it when he comes back.
 function OnPlayerConnected( player )
 {
-	local ShouldChangeTeam = false
 	local ThisTeam = player.GetTeam()
+	local NewTeam = Survival_PickTeam( player )
 
-	if ( ThisTeam < TEAM_SURVIVAL0 || ThisTeam > level.survivalLastTeam )
-		ShouldChangeTeam = true
-
-	if ( !ShouldChangeTeam )
+	print_digm( player.GetPlayerName() + " Team = " + ThisTeam + " -> " + NewTeam )
+	if ( NewTeam != ThisTeam )
 	{
-		local TeamCount = GetTeamPlayerCount( ThisTeam )
-		if ( TeamCount != level.survivalTeamSize )
-			ShouldChangeTeam = true
-	}
+		// a team nobody is on any more starts over: the level of the players who left is not his
+		if ( IsSurvivalTeam( NewTeam ) && GetTeamPlayerCount( NewTeam ) == 0 )
+			InitTeamLevel( NewTeam )
 
-	print_digm( player.GetPlayerName() + " Team = " + ThisTeam + " ShouldChangeTeam = " + ShouldChangeTeam )
-	if ( ShouldChangeTeam )
-	{
-		local NewTeam = TEAM_SPECTRE
-		if ( ThisTeam >= TEAM_SURVIVAL0 && ThisTeam <= level.survivalLastTeam && GetTeamPlayerCount( ThisTeam ) <= level.survivalTeamSize )
-			NewTeam = ThisTeam
-
-		for ( local i = TEAM_SURVIVAL0; i <= level.survivalLastTeam; ++i )
-		{
-			if ( i != ThisTeam && GetTeamPlayerCount( i ) < level.survivalTeamSize )
-			{
-				NewTeam = i
-				break
-			}
-		}
-
-		if ( NewTeam != ThisTeam )
-		{
-			print_digm( "Team Changed." + ThisTeam + "->" + NewTeam )
-			player.SetTeam( NewTeam )
-		}
+		player.SetTeam( NewTeam )
 
 		// the objective of the new team, if the evac is on
 		ClearPlayerActiveObjective( player )
@@ -1007,16 +1051,77 @@ function OnPlayerConnected( player )
 
 	if ( player.GetTeam() == TEAM_SPECTRE )
 	{
-		// no lives, so he is no survivor (IsSurvivor); and his first spawn gets the game mode announcement, not the one of a
-		// team that was wiped out (TrySurvivalModeAnnouncement)
-		level.PlayerDatas[player.GetPlayerIndex()].LifePoint = -1
+		// his first spawn gets the game mode announcement, not the one of a team that was wiped out
+		// (TrySurvivalModeAnnouncement)
 		level.playerTeam[player.GetEntIndex()] <- TEAM_SPECTRE
 	}
+	else
+	{
+		SendRespawnTokens( player )
+	}
+
+	local uid = player.GetUID()
+	if ( uid in level.survivalRespawnTimeOfLeavers )
+	{
+		local respawnTime = level.survivalRespawnTimeOfLeavers[uid]
+		delete level.survivalRespawnTimeOfLeavers[uid]
+		if ( IsSurvivalTeam( player.GetTeam() ) && respawnTime > Time() )
+		{
+			level.PlayerDatas[player.GetPlayerIndex()].RespawnPending = true
+			player.s.respawnNotBeforeTime = respawnTime
+			Survival_SetRespawnTime( player, respawnTime )
+			printt( "Survival: " + player.GetPlayerName() + " came back, respawns in " + ( respawnTime - Time() ).tointeger() + " s" )
+		}
+	}
+}
+
+// The team for a player who connects, from TEAM_SURVIVAL0 to level.survivalLastTeam, in this order:
+//   1. a team still in the match that is short of players (the players did not divide into full teams, or one left): a team
+//      with one player of two, or one or two of three. His own team (a level change keeps it) goes first, then the first.
+//   2. until the first team is wiped out (level.survivalTeamWipedOut), a team of his own: his own team if it has nobody else,
+//      or the first team with nobody on it.
+//   3. the Spectre team: a wiped out team has nobody left on it, and nobody starts a new team once the first one is gone.
+// The players who connect at the start fill the teams one after the other this way.
+function Survival_PickTeam( player )
+{
+	local ThisTeam = player.GetTeam()
+	local shortTeam = null
+	local emptyTeam = null
+
+	for ( local team = TEAM_SURVIVAL0; team <= level.survivalLastTeam; ++team )
+	{
+		// the other players of the team
+		local count = GetTeamPlayerCount( team )
+		if ( team == ThisTeam )
+			count--
+
+		if ( count > 0 && count < level.survivalTeamSize )
+		{
+			if ( shortTeam == null || team == ThisTeam )
+				shortTeam = team
+		}
+		else if ( count == 0 )
+		{
+			if ( emptyTeam == null || team == ThisTeam )
+				emptyTeam = team
+		}
+	}
+
+	if ( shortTeam != null )
+		return shortTeam
+
+	if ( !level.survivalTeamWipedOut && emptyTeam != null )
+		return emptyTeam
+
+	return TEAM_SPECTRE
 }
 
 // The data is by player index, so the next player to get this index must not find it
 function OnPlayerDisconnected( player )
 {
+	if ( IsSurvivalTeam( player.GetTeam() ) && !IsAlive( player ) && player.nv.survivalRespawnTime > Time() )
+		level.survivalRespawnTimeOfLeavers[ player.GetUID() ] <- player.nv.survivalRespawnTime
+
 	local PlayerIndex = player.GetPlayerIndex()
 
 	if ( PlayerIndex in level.PlayerDatas )
@@ -1050,18 +1155,22 @@ function PrintSpectrePlayerModels()
 function InitTeamData()
 {
 	level.TeamLevel <- {}
-	level.TeamLifePoint <- {}
+	level.survivalRespawnTokens <- {}		// survivor team -> its respawn tokens
 	for ( local i = TEAM_SURVIVAL0; i < TEAM_COUNT; ++i )
-	{
-		level.TeamLevel[i] <- {}
-		level.TeamLevel[i].Lv <- 0
-		level.TeamLevel[i].TeamPoint <- 0
-		level.TeamLevel[i].MaxHP <- SURVIVAL_PILOT_HP_MAX
-		level.TeamLevel[i].HealthRegen <- SURVIVAL_HEALTH_REGEN		// read by mp/_health_regen
+		InitTeamLevel( i )
+}
 
-		if ( !( i in level.TeamLifePoint ) )
-			level.TeamLifePoint[i] <- SURVIVAL_INIT_LIFE
-	}
+// A team's level and respawn tokens, as at the start of the match. Also for a team a player starts after its last players
+// left (Survival_PickTeam).
+function InitTeamLevel( team )
+{
+	level.TeamLevel[team] <- {}
+	level.TeamLevel[team].Lv <- 0
+	level.TeamLevel[team].TeamPoint <- 0
+	level.TeamLevel[team].MaxHP <- SURVIVAL_PILOT_HP_MAX
+	level.TeamLevel[team].HealthRegen <- SURVIVAL_HEALTH_REGEN		// read by mp/_health_regen
+
+	level.survivalRespawnTokens[team] <- SURVIVAL_RESPAWN_TOKENS_PER_PLAYER * level.survivalTeamSize
 }
 
 // Team XP for the kills of a survivor: AI Spectres, Titans and players of other teams
@@ -1187,115 +1296,36 @@ function Survival_OnTitanBecomesPilot( player, npc_titan )
 	UpdateMaxHP( player )
 }
 
-function SendLifePoint( player )
+// Tells the player how many respawn tokens his team has
+function SendRespawnTokens( player )
 {
-	if ( !IsValid( player ) )
-		return
-
-	local PlayerIndex = player.GetPlayerIndex()
-	if ( level.PlayerDatas[PlayerIndex].LifePoint >= 0 )
-	{
-		Remote.CallFunction_NonReplay( player, "ServerCallback_LifePointChanged", level.PlayerDatas[PlayerIndex].LifePoint )
-	}
+	local team = player.GetTeam()
+	if ( IsSurvivalTeam( team ) )
+		Remote.CallFunction_NonReplay( player, "ServerCallback_RespawnTokensChanged", level.survivalRespawnTokens[team] )
 }
 
-function SendTeamLifePoint( player, OnlyThis = false )
+function SendTeamRespawnTokens( team )
 {
-	if ( !IsValid( player ) )
-		return
-
-	local ThisTeam = player.GetTeam()
-	if ( level.TeamLifePoint[ThisTeam] >= 0 )
-	{
-		local TeamPlayers = GetPlayerArrayOfTeam( ThisTeam )
-		foreach ( p in TeamPlayers )
-		{
-			if ( OnlyThis && p != player )
-				continue
-
-			Remote.CallFunction_NonReplay( p, "ServerCallback_LifePointChanged", level.TeamLifePoint[ThisTeam] )
-		}
-	}
+	foreach ( p in GetPlayerArrayOfTeam( team ) )
+		SendRespawnTokens( p )
 }
 
-// A life item gives the player and each of his teammates a life. A dead teammate respawns at once instead.
-function ObtainLifeItem( player )
+// A respawn token on the ground is for the team of the player who takes it. A teammate who sits out the respawn timer
+// spends it at once.
+function Survival_TakeRespawnTokenItem( player )
 {
-	local TeamPlayers = GetPlayerArrayOfTeam( player.GetTeam() )
-	foreach ( p in TeamPlayers )
-	{
-		if ( player == p )
-			continue
+	local team = player.GetTeam()
+	level.survivalRespawnTokens[team]++
+	printt( "Survival: " + player.GetPlayerName() + " took a respawn token, team " + team + " has " + level.survivalRespawnTokens[team] )
 
-		if ( IsAlive( p ) == false )
-		{
-			local respawn_delay = GetCurrentPlaylistVarInt( "riff_respawn_delay", 0 )
-			p.s.postDeathThreadStartTime = Time() - respawn_delay
-			Remote.CallFunction_NonReplay( p, "ServerCallback_Announcement", GetStringID( "#SURVIVAL_REVIVAL_BY_FRIEDLY" ), 0 )
-		}
-		else
-		{
-			IncreaseLifePoint( p, 1 )
+	foreach ( p in GetPlayerArrayOfTeam( team ) )
+	{
+		if ( p != player && IsAlive( p ) )
 			Remote.CallFunction_NonReplay( p, "ServerCallback_Announcement", GetStringID( "#SURVIVAL_ITEM_LIFE_BY_FRIEDLY" ), 0 )
-		}
 	}
 
-	IncreaseLifePoint( player, 1 )
-}
-
-// ObtainLifeItem for the team lives (level.TeamLifePoint), the rule Titanfall Online did not use in the end
-function ObtainTeamLifeItem( player )
-{
-	local TeamPlayers = GetPlayerArrayOfTeam( player.GetTeam() )
-	foreach ( p in TeamPlayers )
-	{
-		if ( player == p )
-			continue
-
-		if ( IsAlive( p ) == false )
-		{
-			local respawn_delay = GetCurrentPlaylistVarInt( "riff_respawn_delay", 0 )
-			p.s.postDeathThreadStartTime = Time() - respawn_delay
-			Remote.CallFunction_NonReplay( player, "ServerCallback_Announcement", GetStringID( "#SURVIVAL_REVIVAL_BY_FRIEDLY" ), 0 )
-			return
-		}
-		else
-		{
-			Remote.CallFunction_NonReplay( player, "ServerCallback_Announcement", GetStringID( "#SURVIVAL_ITEM_LIFE_BY_FRIEDLY" ), 0 )
-		}
-	}
-
-	IncreaseTeamLifePoint( player, 1 )
-}
-
-function IncreaseLifePoint( player, LifePoint )
-{
-	local PlayerIndex = player.GetPlayerIndex()
-	level.PlayerDatas[PlayerIndex].LifePoint += LifePoint
-	if ( level.PlayerDatas[PlayerIndex].LifePoint < -1 )
-		level.PlayerDatas[PlayerIndex].LifePoint = -1
-	SendLifePoint( player )
-}
-
-function IncreaseTeamLifePoint( player, LifePoint )
-{
-	local ThisTeam = player.GetTeam()
-	level.TeamLifePoint[ThisTeam] += LifePoint
-	if ( level.TeamLifePoint[ThisTeam] < -1 )
-		level.TeamLifePoint[ThisTeam] = -1
-	SendTeamLifePoint( player )
-}
-
-function IsLifePoint( player )
-{
-	local PlayerIndex = player.GetPlayerIndex()
-	return level.PlayerDatas[PlayerIndex].LifePoint > 0
-}
-
-function IsTeamLifePoint( player )
-{
-	local ThisTeam = player.GetTeam()
-	return level.TeamLifePoint[ThisTeam] > 0
+	SendTeamRespawnTokens( team )
+	Survival_SpendTokensOnWaitingPlayers( team )
 }
 
 function InitPlayerDatas( player )
@@ -1305,7 +1335,7 @@ function InitPlayerDatas( player )
 	{
 		local SkillPoint = level.survivalCheatOn ? 100 : SURVIVAL_SKILL_POINT_INIT
 		level.PlayerDatas[PlayerIndex] <- {}
-		level.PlayerDatas[PlayerIndex].LifePoint <- SURVIVAL_INIT_LIFE
+		level.PlayerDatas[PlayerIndex].RespawnPending <- false			// dead and due to respawn as a survivor: IsSurvivor
 		level.PlayerDatas[PlayerIndex].IsEnableTitanBuild <- false
 		level.PlayerDatas[PlayerIndex].tactical <- null					// the tactical ability of the tech type, null until it is chosen
 		level.PlayerDatas[PlayerIndex].ordnance <- null
@@ -1326,12 +1356,6 @@ function InitPlayerDatas( player )
 		level.PlayerDatas[PlayerIndex].AutoTechIndex <- 0
 		level.PlayerDatas[PlayerIndex].AutoTechList <- null
 		level.PlayerDatas[PlayerIndex].SkillMenuOpened <- false			// the skill menu was opened for the tech type pick
-
-		local ThisTeam = player.GetTeam()
-		if ( !( ThisTeam in level.TeamLifePoint ) )
-			level.TeamLifePoint[ThisTeam] <- SURVIVAL_INIT_LIFE
-
-		SendLifePoint( player )
 	}
 }
 

@@ -86,6 +86,7 @@ function main()
 	level.survivalRingRounds <- null		// { center, radius, standTime, closeTime } of each round, once SurvivalRing_Setup has run
 	level.survivalRingRound <- 0			// the round that is on, from 1; 0 before the first one and after the last
 	level.survivalRingWaitStart <- null	// Time() the first player was in
+	level.survivalRingFinalReached <- false	// the ring has closed to the last circle: no more respawn tokens on the ground
 
 	file.resendDefaults <- false			// the level took away the ring of the match before, EntitiesDidLoad
 
@@ -327,7 +328,8 @@ function SurvivalRing_Think()
 		}
 	}
 
-	printt( "Survival: the ring is the last circle" )
+	level.survivalRingFinalReached = true
+	printt( "Survival: the ring is the last circle, no more respawn tokens" )
 }
 
 // The ring's damage, until the ring is taken away (SurvivalRing_Clear): every SURVIVAL_RING_DAMAGE_INTERVAL seconds each

@@ -31,7 +31,7 @@ function main()
 {
 	Globalize( DestroyAllItemIcon )
 	Globalize( ServerCallback_SurvivalLootFitted )
-	Globalize( ServerCallback_SurvivalLifeTaken )
+	Globalize( ServerCallback_SurvivalRespawnTokenTaken )
 
 	// every loot item this client has
 	level.survivalLoot <- []
@@ -54,7 +54,7 @@ function main()
 	RegisterConCommandTriggeredCallback( "+use", LootUsePressed )
 	RegisterConCommandTriggeredCallback( "+useAndReload", LootUsePressed )	// a gamepad's
 
-	level.lifeSplash <- null	// the "+1 Life" popup's labels, made the first time it shows (ShowLifeSplash)
+	level.respawnTokenSplash <- null	// the "+1 Respawn Token" popup's labels, made the first time it shows (ShowRespawnTokenSplash)
 
 	thread UpdateItemIconsThink()
 	thread LootPromptThink()
@@ -594,22 +594,23 @@ function ServerCallback_SurvivalLootFitted()
 	level.lootRequest = null
 }
 
-// The local player took a life
-function ServerCallback_SurvivalLifeTaken()
+// The local player took a respawn token for his team
+function ServerCallback_SurvivalRespawnTokenTaken()
 {
-	thread ShowLifeSplash()
+	thread ShowRespawnTokenSplash()
 }
 
-// "+1 Life" in the middle of the screen just above the XP splashes, in the Rank Chip's green, shown and faded as they are
-function ShowLifeSplash()
+// "+1 Respawn Token" in the middle of the screen just above the XP splashes, in the Rank Chip's green, shown and faded as
+// they are
+function ShowRespawnTokenSplash()
 {
 	if ( IsWatchingKillReplay() )
 		return
 
-	if ( level.lifeSplash == null )
-		level.lifeSplash = { text = HudElement( "SurvivalLifeSplash" ), glow = HudElement( "SurvivalLifeSplashGlow" ), shownAt = 0 }
+	if ( level.respawnTokenSplash == null )
+		level.respawnTokenSplash = { text = HudElement( "SurvivalLifeSplash" ), glow = HudElement( "SurvivalLifeSplashGlow" ), shownAt = 0 }
 
-	local splash = level.lifeSplash
+	local splash = level.respawnTokenSplash
 	local shownAt = Time()
 	splash.shownAt = shownAt
 

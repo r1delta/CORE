@@ -5,11 +5,12 @@
 // lying flat hardly is. A weapon he takes leaves the one it replaces on the ground in its place, and so does a sight or
 // a mod. _survival_loot.nut has what is replaced by what, for the client too.
 // A weapon is at one of 24 spawn points of the map, which make four groups of six. Three weapons are out at a time, each
-// in a group of its own. Another kind of loot, at one of 12 other points, gives a life. The loot of a spawn point cannot
+// in a group of its own. Another kind of loot, at one of 12 other points, gives the team a respawn token (the life crate
+// points and the life items of the code), until the closing ring is the last circle. The loot of a spawn point cannot
 // be seen or taken for SURVIVAL_ITEM_ENABLE_DELAY seconds, is taken by the first survivor who asks, and goes away by
 // itself after a minute.
 // A map that lists its points of interest with crate points (level.mapPointsOfInterest: Kings Canyon) has a group per point
-// of interest instead, each with as many weapons out as teams start there (startTeams), and a life out for every
+// of interest instead, each with as many weapons out as teams start there (startTeams), and a respawn token out for every
 // SURVIVAL_ITEM_LIFE_PLAYERS_PER_CRATE players in the match, at the points of interest's life crate points. Loot is
 // only put inside the closing ring (mp/_survival_ring.nut), so less is out while it holds fewer points of interest.
 // (The spawn points are still called crate points: the loot was a crate once.)
@@ -22,7 +23,7 @@ level.itemGroupCapacity		<- {}		// group index -> how many weapons it has out at
 level.itemSpawnMax			<- 0		// weapons out at a time, set with the groups
 level.itemUsingGroup		<- []		// the group of each weapon out
 
-level.lifeItemsOut 			<- []		// the lives out
+level.lifeItemsOut 			<- []		// the respawn tokens out
 level.itemLifePoints		<- {}
 level.survivalTitanSkillLearned <- false	// a player has learned the Titanfall skill: SurvivalItem_PickItemIndex
 
@@ -429,8 +430,8 @@ function PickupItem( player, item )
 		}
 		case SURVIVAL_LOOT_LIFE:
 		{
-			ObtainLifeItem( player )
-			Remote.CallFunction_NonReplay( player, "ServerCallback_SurvivalLifeTaken" )
+			Survival_TakeRespawnTokenItem( player )
+			Remote.CallFunction_NonReplay( player, "ServerCallback_SurvivalRespawnTokenTaken" )
 			break
 		}
 	}
@@ -882,6 +883,10 @@ function SurvivalItem_GetLifeItemMax()
 // Lives at random free life crate points inside the ring until SurvivalItem_GetLifeItemMax() are out
 function SpawnLifeItem()
 {
+	// no new respawn tokens once the closing ring is the last circle
+	if ( level.survivalRingFinalReached )
+		return
+
 	while ( level.lifeItemsOut.len() < SurvivalItem_GetLifeItemMax() )
 	{
 		local FreePoints = []
