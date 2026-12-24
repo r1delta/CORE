@@ -46,6 +46,7 @@ function main()
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_VICTORY_CONTRIBUTION )
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_BOMB_PLANTED )
 	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_BOMB_DEFUSED )
+	PrecacheHUDMaterial( SCOREBOARD_MATERIAL_TITAN_DAMAGE )
 }
 
 function InitMenu()
@@ -299,14 +300,15 @@ function ShowScoreboard()
 		ShowScoreboardColumn( 6, "assists" )
 		ShowScoreboardColumn( 5, "pilotKills" )
 		ShowScoreboardColumn( 4, "deaths" )
-		ShowScoreboardColumn( 3, "titanKills", true )
-		ShowScoreboardColumn( 2, null )
+		ShowScoreboardColumn( 3, "titanDamage" )
+		ShowScoreboardColumn( 2, "titanKills", true )
 		ShowScoreboardColumn( 1, null )
 		ShowScoreboardColumn( 0, null )
 
 		scoreboardValueNames.append( { var = "score_assists", highlight = false } )
 		scoreboardValueNames.append( { var = "score_kills", highlight = false } )
 		scoreboardValueNames.append( { var = "score_deaths", highlight = false } )
+		scoreboardValueNames.append( { var = "score_defense", highlight = false } )
 		scoreboardValueNames.append( { var = "score_titanKills", highlight = true } )
 	}
 	else if ( storedModeString == BIG_BROTHER )
@@ -362,14 +364,15 @@ function ShowScoreboard()
 		// added RIGHT to LEFT
 		ShowScoreboardColumn( 6, "assists" )
 		ShowScoreboardColumn( 5, "deaths" )
-		ShowScoreboardColumn( 4, "titanKills", true )
-		ShowScoreboardColumn( 3, null )
+		ShowScoreboardColumn( 4, "titanDamage" )
+		ShowScoreboardColumn( 3, "titanKills", true )
 		ShowScoreboardColumn( 2, null )
 		ShowScoreboardColumn( 1, null )
 		ShowScoreboardColumn( 0, null )
 
 		scoreboardValueNames.append( { var = "score_assists", highlight = false } )
 		scoreboardValueNames.append( { var = "score_deaths", highlight = false } )
+		scoreboardValueNames.append( { var = "score_defense", highlight = false } )
 		scoreboardValueNames.append( { var = "score_titanKills", highlight = true } )
 	}
 	else if ( storedModeString == TITAN_MFD || storedModeString == TITAN_MFD_PRO )
@@ -745,6 +748,11 @@ function ShowScoreboardColumn( index, varType, highlight = false )
 		case "bombsDefused":
 			descLabel.SetText( "#SCOREBOARD_BOMBS_DEFUSED" )
 			image = SCOREBOARD_MATERIAL_BOMB_DEFUSED
+			break
+
+		case "titanDamage":
+			descLabel.SetText( "#SCOREBOARD_TITAN_DAMAGE" )
+			image = SCOREBOARD_MATERIAL_TITAN_DAMAGE
 			break
 
 		default:
